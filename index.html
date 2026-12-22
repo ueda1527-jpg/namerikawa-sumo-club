@@ -290,11 +290,18 @@
               表の各マス（<strong>○出席 / △遅刻・早退 / ×欠席 / －未定</strong>）をタップするとまとめて出欠を入力・変更できます（本人・指導者のみ）。
             </p>
           </div>
-          <button type="button" onclick="exportAttendanceToExcel()"
-            class="px-3.5 py-2 rounded-xl bg-midori text-white text-xs font-black shadow-xs hover:opacity-95 flex items-center space-x-1.5 cursor-pointer">
-            <i class="fa-solid fa-file-excel"></i>
-            <span>Excelで出力 (.xlsx)</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="togglePastAttendanceBtn" onclick="toggleShowPastAttendance()"
+              class="px-3 py-2 rounded-xl bg-suna hover:bg-suna-dark text-slate-700 border border-suna-dark text-xs font-black flex items-center space-x-1.5 cursor-pointer">
+              <i id="togglePastAttendanceIcon" class="fa-regular fa-eye"></i>
+              <span id="togglePastAttendanceLabel">過日の予定を表示</span>
+            </button>
+            <button type="button" onclick="exportAttendanceToExcel()"
+              class="px-3.5 py-2 rounded-xl bg-midori text-white text-xs font-black shadow-xs hover:opacity-95 flex items-center space-x-1.5 cursor-pointer">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>Excelで出力 (.xlsx)</span>
+            </button>
+          </div>
         </div>
 
         <div id="attendanceHistoryMatrix" class="overflow-x-auto border border-suna-dark rounded-xl"></div>
@@ -310,7 +317,7 @@
             <span>大会一覧・出場希望・団体戦オーダー・結果</span>
           </h2>
           <p class="text-[11px] text-slate-500 mt-0.5">
-            各大会ごとに全員が出場希望を回答できます（本人・指導者のみ変更可）。
+            各大会の参加希望を一覧表で確認・回答でき、試合結果は別枠で大会ごとに確認できます。
           </p>
         </div>
         <button type="button" onclick="openTournamentModal()"
@@ -320,7 +327,44 @@
         </button>
       </div>
 
+      <!-- 大会参加希望 一覧表（マトリクス） -->
+      <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-suna-dark shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-black text-ai flex items-center space-x-2">
+              <i class="fa-solid fa-table-list text-midori"></i>
+              <span>大会参加希望 一覧表</span>
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              表の各マス（<strong>希：希望 / 検：検討 / 不：不参加 / －：未回答</strong>）をタップすると回答を切り替えられます（本人・指導者のみ）。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+            <span class="px-2 py-0.5 rounded bg-midori text-white">希：出場希望</span>
+            <span class="px-2 py-0.5 rounded bg-amber-500 text-white">検：検討中</span>
+            <span class="px-2 py-0.5 rounded bg-aka text-white">不：不参加</span>
+            <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-300">－：未回答</span>
+          </div>
+        </div>
+        <div id="tournamentEntryMatrixContainer" class="overflow-x-auto border border-suna-dark rounded-xl"></div>
+      </div>
+
+      <!-- 大会カード詳細（日時・持参物・オーダー等） -->
       <div id="tournamentListContainer" class="space-y-4"></div>
+
+      <!-- 大会結果（別枠・大会ごと） -->
+      <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-amber-200 shadow-xs space-y-3">
+        <div>
+          <h3 class="text-sm sm:text-base font-black text-amber-800 flex items-center space-x-2">
+            <i class="fa-solid fa-medal text-amber-500"></i>
+            <span>大会結果（大会ごと）</span>
+          </h3>
+          <p class="text-[11px] text-slate-500 mt-0.5">
+            登録された各大会の団体戦・個人戦の結果を大会ごとに一覧で確認できます。
+          </p>
+        </div>
+        <div id="tournamentResultsSectionContainer" class="space-y-3"></div>
+      </div>
     </section>
 
     <!-- ==================== 4. 名簿タブ ==================== -->
@@ -1434,6 +1478,9 @@
 
     // クラブ員成長一覧グラフ用ステート
     let growthOverviewMetric = 'height';
+
+    // 出欠一覧：過日（過去の日付）の表示切替
+    let showPastAttendance = false;
 
     // PWA インストールプロンプト保持用
     let deferredPwaPrompt = null;
@@ -2930,47 +2977,84 @@
       showToast(status === 'present' ? '全員を「○出席」にしました' : '出欠をリセットしました');
     }
 
+    function toggleShowPastAttendance() {
+      showPastAttendance = !showPastAttendance;
+      renderAttendanceSheet();
+    }
+
+    function updatePastAttendanceToggleUI(pastCount) {
+      const btn = document.getElementById('togglePastAttendanceBtn');
+      const icon = document.getElementById('togglePastAttendanceIcon');
+      const label = document.getElementById('togglePastAttendanceLabel');
+      if (!btn || !icon || !label) return;
+
+      if (showPastAttendance) {
+        btn.className = 'px-3 py-2 rounded-xl bg-ai text-white border border-ai text-xs font-black flex items-center space-x-1.5 cursor-pointer';
+        icon.className = 'fa-regular fa-eye-slash';
+        label.textContent = `過日の予定を非表示${pastCount > 0 ? ` (${pastCount}件)` : ''}`;
+      } else {
+        btn.className = 'px-3 py-2 rounded-xl bg-suna hover:bg-suna-dark text-slate-700 border border-suna-dark text-xs font-black flex items-center space-x-1.5 cursor-pointer';
+        icon.className = 'fa-regular fa-eye';
+        label.textContent = `過日の予定を表示${pastCount > 0 ? ` (${pastCount}件)` : ''}`;
+      }
+    }
+
     function renderAttendanceSheet() {
       const container = document.getElementById('attendanceHistoryMatrix');
       if (!container) return;
 
-      const targets = getAllAttendanceTargets();
+      const todayStr = formatDateStr(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate());
+      const allTargets = getAllAttendanceTargets();
+      const pastCount = allTargets.filter((t) => t.date < todayStr).length;
+      updatePastAttendanceToggleUI(pastCount);
+
+      const targets = showPastAttendance
+        ? allTargets
+        : allTargets.filter((t) => t.date >= todayStr);
+
       if (targets.length === 0 || appData.members.length === 0) {
-        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">表示できる出欠データがありません。</div>`;
+        container.innerHTML = allTargets.length > 0 && !showPastAttendance
+          ? `<div class="p-4 text-center text-xs text-slate-500">今後の予定はありません。過去の記録を見るには「過日の予定を表示」を押してください。</div>`
+          : `<div class="p-4 text-center text-xs text-slate-400">表示できる出欠データがありません。</div>`;
         return;
       }
 
       const practiceTargets = targets.filter((t) => t.kind === '稽古');
       const eventTargets = targets.filter((t) => t.kind === '行事');
 
-      const headerCols = targets.map((t) => `
-        <th class="px-2 py-2 text-center border-l border-suna-dark min-w-[68px] whitespace-nowrap">
-          <div class="text-[9px] font-black ${t.type === 'practice' ? 'text-ai' : 'text-midori'}">${t.kind}</div>
+      const headerCols = targets.map((t) => {
+        const isPast = t.date < todayStr;
+        return `
+        <th class="px-2 py-2 text-center border-l border-suna-dark min-w-[68px] whitespace-nowrap ${isPast ? 'bg-slate-100/80 opacity-80' : ''}">
+          <div class="text-[9px] font-black ${t.type === 'practice' ? 'text-ai' : 'text-midori'}">${t.kind}${isPast ? '・過' : ''}</div>
           <div class="text-[11px] font-black text-slate-800">${formatSlashMonthDayWeek(t.date)}</div>
         </th>
-      `).join('');
+      `;
+      }).join('');
 
       const rows = appData.members.map((m) => {
+        const editable = canEditMemberRecord(m.id);
+
         let pPresent = 0;
         practiceTargets.forEach((t) => {
           const st = (appData.attendance[t.key] || {})[m.id];
           if (st === 'present' || st === 'late') pPresent++;
         });
-        const pRate = practiceTargets.length > 0 ? Math.round((pPresent / practiceTargets.length) * 100) : 0;
+        const pRate = practiceTargets.length > 0 ? Math.round((pPresent / practiceTargets.length) * 100) : null;
 
         let ePresent = 0;
         eventTargets.forEach((t) => {
           const st = (appData.attendance[t.key] || {})[m.id];
           if (st === 'present' || st === 'late') ePresent++;
         });
-        const eRate = eventTargets.length > 0 ? Math.round((ePresent / eventTargets.length) * 100) : 0;
+        const eRate = eventTargets.length > 0 ? Math.round((ePresent / eventTargets.length) * 100) : null;
 
-        const editable = canEditMemberRecord(m.id);
         const cells = targets.map((t) => {
           const st = (appData.attendance[t.key] || {})[m.id] || 'unanswered';
           const badge = getAttendanceBadgeConfig(st);
+          const isPast = t.date < todayStr;
           return `
-            <td class="px-1.5 py-1.5 text-center border-l border-suna-dark">
+            <td class="px-1.5 py-1.5 text-center border-l border-suna-dark ${isPast ? 'bg-slate-50/70' : ''}">
               <button type="button" onclick="cycleMatrixAttendance('${t.key}', '${m.id}')"
                 class="w-7 h-7 rounded-lg border text-xs font-black transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-85' : 'opacity-70 cursor-not-allowed'}"
                 title="${escapeHtml(m.name)} / ${formatSlashMonthDayWeek(t.date)} ${escapeHtml(t.title)}: ${badge.label}">
@@ -2988,11 +3072,11 @@
                 <span>${escapeHtml(m.name)}</span>
               </div>
             </td>
-            <td class="px-2 py-2 text-center text-[11px] font-black text-ai bg-ai-pale/30 border-l border-suna-dark whitespace-nowrap">
-              ${pRate}%<span class="text-[9px] font-bold text-slate-500 ml-0.5">(${pPresent}/${practiceTargets.length})</span>
+            <td class="px-2 py-2 text-center text-xs font-black text-ai border-l border-suna-dark bg-ai-pale/25 whitespace-nowrap">
+              ${pRate !== null ? `${pRate}%` : '-'}
             </td>
-            <td class="px-2 py-2 text-center text-[11px] font-black text-midori bg-midori-light/30 border-l border-suna-dark whitespace-nowrap">
-              ${eRate}%<span class="text-[9px] font-bold text-slate-500 ml-0.5">(${ePresent}/${eventTargets.length})</span>
+            <td class="px-2 py-2 text-center text-xs font-black text-midori border-l border-suna-dark bg-midori-light/25 whitespace-nowrap">
+              ${eRate !== null ? `${eRate}%` : '-'}
             </td>
             ${cells}
           </tr>
@@ -3081,13 +3165,13 @@
     function getEntryBadgeConfig(status) {
       switch (status) {
         case 'wish':
-          return { label: '出場希望', cls: 'bg-midori text-white border-midori' };
+          return { short: '希', label: '出場希望', cls: 'bg-midori text-white border-midori' };
         case 'maybe':
-          return { label: '検討中', cls: 'bg-amber-500 text-white border-amber-500' };
+          return { short: '検', label: '検討中', cls: 'bg-amber-500 text-white border-amber-500' };
         case 'decline':
-          return { label: '不参加', cls: 'bg-aka text-white border-aka' };
+          return { short: '不', label: '不参加', cls: 'bg-aka text-white border-aka' };
         default:
-          return { label: '未回答', cls: 'bg-slate-100 text-slate-600 border-slate-300' };
+          return { short: '－', label: '未回答', cls: 'bg-slate-100 text-slate-600 border-slate-300' };
       }
     }
 
@@ -3106,7 +3190,148 @@
       await saveData();
     }
 
+    function renderTournamentEntryMatrix() {
+      const container = document.getElementById('tournamentEntryMatrixContainer');
+      if (!container) return;
+
+      const sorted = [...appData.tournaments].sort((a, b) => a.date.localeCompare(b.date));
+      if (sorted.length === 0 || appData.members.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">表示できる大会・名簿データがありません。</div>`;
+        return;
+      }
+
+      const headerCols = sorted.map((t) => `
+        <th class="px-2 py-2 text-center border-l border-suna-dark min-w-[92px] max-w-[140px]">
+          <div class="text-[10px] font-black text-aka whitespace-nowrap">${formatSlashMonthDayWeek(t.date)}</div>
+          <div class="text-[10px] font-bold text-slate-800 truncate" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</div>
+        </th>
+      `).join('');
+
+      const rows = appData.members.map((m) => {
+        const editable = canEditMemberRecord(m.id);
+        const cells = sorted.map((t) => {
+          const st = (t.entries || {})[m.id] || 'unanswered';
+          const badge = getEntryBadgeConfig(st);
+          return `
+            <td class="px-1.5 py-1.5 text-center border-l border-suna-dark">
+              <button type="button" onclick="cycleTournamentEntry('${t.id}', '${m.id}')"
+                class="w-7 h-7 rounded-lg border text-xs font-black transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-85' : 'opacity-70 cursor-not-allowed'}"
+                title="${escapeHtml(m.name)} / ${escapeHtml(t.name)}: ${badge.label}">
+                ${badge.short}
+              </button>
+            </td>
+          `;
+        }).join('');
+
+        return `
+          <tr class="border-t border-suna-dark hover:bg-suna/30">
+            <td class="px-2.5 py-2 text-xs font-black text-slate-800 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-suna-dark">
+              <div class="flex items-center space-x-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${getCategoryStyle(m.category).badge}">${escapeHtml(m.category)}</span>
+                <span>${escapeHtml(m.name)}</span>
+              </div>
+            </td>
+            ${cells}
+          </tr>
+        `;
+      }).join('');
+
+      const wishSummaryCols = sorted.map((t) => {
+        const entries = t.entries || {};
+        const wishCount = appData.members.filter((m) => entries[m.id] === 'wish').length;
+        return `<td class="px-2 py-1.5 text-center text-[11px] font-black text-midori border-l border-suna-dark whitespace-nowrap">希望 ${wishCount}名</td>`;
+      }).join('');
+
+      container.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-suna text-xs font-black text-slate-700">
+            <tr>
+              <th class="px-2.5 py-2 sticky left-0 bg-suna z-20 border-r border-suna-dark min-w-[130px]">氏名</th>
+              ${headerCols}
+            </tr>
+          </thead>
+          <tbody>
+            ${rows}
+          </tbody>
+          <tfoot class="bg-midori-light/40 border-t border-suna-dark">
+            <tr>
+              <td class="px-2.5 py-1.5 text-[11px] font-black text-midori sticky left-0 bg-midori-light/70 z-10 border-r border-suna-dark">希望人数</td>
+              ${wishSummaryCols}
+            </tr>
+          </tfoot>
+        </table>
+      `;
+    }
+
+    function renderTournamentResultsSection() {
+      const container = document.getElementById('tournamentResultsSectionContainer');
+      if (!container) return;
+
+      const sorted = [...appData.tournaments].sort((a, b) => b.date.localeCompare(a.date));
+      if (sorted.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-suna/40 rounded-xl">登録されている大会はありません。</div>`;
+        return;
+      }
+
+      container.innerHTML = sorted.map((t) => {
+        const indResults = t.individualResults || {};
+        const indEntries = Object.entries(indResults).filter(([_, val]) => String(val || '').trim() !== '');
+        const hasAnyResult = (t.hasTeam && t.teamResult) || indEntries.length > 0;
+
+        const indListHtml = indEntries.map(([mid, res]) => {
+          const m = appData.members.find((mem) => mem.id === mid);
+          if (!m) return '';
+          return `
+            <div class="flex items-center justify-between text-xs py-1.5 border-b border-amber-200/60 last:border-0">
+              <div class="flex items-center space-x-1.5 min-w-0">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${getCategoryStyle(m.category).badge}">${escapeHtml(m.category)}</span>
+                <span class="font-bold text-slate-800 truncate">${escapeHtml(m.name)}</span>
+              </div>
+              <span class="font-black text-amber-800 shrink-0 ml-2">${escapeHtml(res)}</span>
+            </div>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-3.5 rounded-xl border border-amber-200 bg-amber-50/40 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded bg-amber-500 text-white text-[10px] font-black">${formatSlashMonthDayWeek(t.date)}</span>
+                <span class="text-sm font-black text-ai">${escapeHtml(t.name)}</span>
+              </div>
+              ${isCoachMode ? `
+                <button type="button" onclick="openTournamentModal('${t.id}')"
+                  class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 text-[11px] font-bold cursor-pointer">
+                  <i class="fa-solid fa-pen mr-1"></i>結果を入力・編集
+                </button>
+              ` : ''}
+            </div>
+
+            ${hasAnyResult ? `
+              ${t.hasTeam && t.teamResult ? `
+                <div class="p-2 rounded-lg bg-white border border-amber-200 text-xs font-bold text-slate-800">
+                  <span class="px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900 text-[10px] font-black mr-1.5">団体戦</span>
+                  ${escapeHtml(t.teamResult)}
+                </div>
+              ` : ''}
+              ${indListHtml ? `
+                <div class="px-2.5 py-1 rounded-lg bg-white border border-amber-200">
+                  <div class="text-[10px] font-black text-amber-700 pt-1 pb-0.5">個人戦</div>
+                  ${indListHtml}
+                </div>
+              ` : ''}
+            ` : `
+              <div class="text-xs text-slate-400">結果はまだ登録されていません。</div>
+            `}
+          </div>
+        `;
+      }).join('');
+    }
+
     function renderTournaments() {
+      renderTournamentEntryMatrix();
+      renderTournamentResultsSection();
+
       const container = document.getElementById('tournamentListContainer');
       if (!container) return;
 
@@ -3147,46 +3372,6 @@
             </div>
           `;
         }
-
-        const indResults = t.individualResults || {};
-        const indEntries = Object.entries(indResults).filter(([_, val]) => String(val || '').trim() !== '');
-        let resultsHtml = '';
-        if ((t.hasTeam && t.teamResult) || indEntries.length > 0) {
-          const indListHtml = indEntries.map(([mid, res]) => {
-            const m = appData.members.find((mem) => mem.id === mid);
-            if (!m) return '';
-            return `<div class="flex items-center justify-between text-xs py-1 border-b border-amber-200/60 last:border-0"><span class="font-bold text-slate-700">${escapeHtml(m.name)}</span><span class="font-black text-amber-800">${escapeHtml(res)}</span></div>`;
-          }).join('');
-          resultsHtml = `
-            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
-              <div class="text-xs font-black text-amber-800 flex items-center space-x-1.5">
-                <i class="fa-solid fa-medal"></i>
-                <span>大会結果</span>
-              </div>
-              ${t.hasTeam && t.teamResult ? `<div class="text-xs font-bold text-slate-800"><span class="px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900 text-[10px] font-black mr-1.5">団体</span>${escapeHtml(t.teamResult)}</div>` : ''}
-              ${indListHtml ? `<div class="pt-1">${indListHtml}</div>` : ''}
-            </div>
-          `;
-        }
-
-        const memberRowsHtml = appData.members.map((m) => {
-          const st = entries[m.id] || 'unanswered';
-          const badge = getEntryBadgeConfig(st);
-          const editable = canEditMemberRecord(m.id);
-          return `
-            <div class="px-2.5 py-1.5 rounded-xl border border-suna-dark bg-suna/20 flex items-center justify-between gap-2">
-              <div class="flex items-center space-x-2 min-w-0">
-                ${renderMemberAvatar(m, 'w-6 h-6 rounded-full text-[10px]')}
-                <span class="text-xs font-black text-slate-800 truncate">${escapeHtml(m.name)}</span>
-                ${m.grade ? `<span class="text-[10px] font-bold text-slate-500 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
-              </div>
-              <button type="button" onclick="cycleTournamentEntry('${t.id}', '${m.id}')"
-                class="px-2.5 py-1 rounded-lg border text-[11px] font-black min-w-[78px] text-center transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-90' : 'opacity-65 cursor-not-allowed'}">
-                ${badge.label}
-              </button>
-            </div>
-          `;
-        }).join('');
 
         return `
           <article class="bg-white rounded-2xl p-4 sm:p-5 border border-suna-dark shadow-xs space-y-3.5">
@@ -3229,14 +3414,6 @@
             ` : ''}
 
             ${lineupHtml}
-            ${resultsHtml}
-
-            <div class="space-y-1.5">
-              <div class="text-xs font-black text-slate-700">出場希望回答（タップで切替）</div>
-              <div class="space-y-1.5">
-                ${memberRowsHtml}
-              </div>
-            </div>
           </article>
         `;
       }).join('');
@@ -3846,7 +4023,7 @@
         const isLast = rawIdx === appData.members.length - 1;
 
         return `
-          <div class="px-3 py-2.5 rounded-xl border ${catStyle.cardBg} ${isSelf ? 'ring-2 ring-ai' : ''} flex items-center justify-between gap-2">
+          <div class="px-3 py-2.5 rounded-xl border ${catStyle.cardBg} ${isSelf ? 'ring-2 ring-ai' : ''} flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
             <div class="flex items-center space-x-2 min-w-0 flex-1">
               ${isCoachMode ? `
                 <div class="flex flex-col shrink-0 -my-1">
@@ -3861,24 +4038,26 @@
                 </div>
               ` : ''}
               ${renderMemberAvatar(m, 'w-9 h-9 rounded-full text-xs')}
-              <span class="px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${catStyle.badge}">
-                ${escapeHtml(m.category || '小学生')}
-              </span>
-              ${getGenderBadgeHtml(m.gender)}
-              <span class="text-xs sm:text-sm font-black text-slate-800 truncate">
-                ${escapeHtml(m.name)}
-              </span>
-              ${m.grade ? `<span class="text-xs font-bold text-slate-600 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
-              ${isSelf ? '<span class="px-1.5 py-0.5 rounded bg-ai text-white text-[9px] font-black shrink-0">本人</span>' : ''}
+              <div class="min-w-0 flex-1 flex flex-wrap items-center gap-x-1.5 gap-y-1">
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${catStyle.badge}">
+                  ${escapeHtml(m.category || '小学生')}
+                </span>
+                ${getGenderBadgeHtml(m.gender)}
+                <span class="text-sm font-black text-slate-800 whitespace-nowrap">
+                  ${escapeHtml(m.name)}
+                </span>
+                ${m.grade ? `<span class="text-xs font-bold text-slate-600 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
+                ${isSelf ? '<span class="px-1.5 py-0.5 rounded bg-ai text-white text-[9px] font-black shrink-0">本人</span>' : ''}
+              </div>
             </div>
 
-            <div class="flex items-center space-x-1.5 shrink-0">
+            <div class="flex items-center justify-end space-x-1.5 shrink-0 pl-11 sm:pl-0">
               <button type="button" onclick="openBodyRecordModal('${m.id}')"
                 title="${canEditBody ? 'タップして身長・体重の記録・推移を確認・入力' : 'タップして身長・体重の推移を確認'}"
                 class="text-[11px] font-bold text-slate-700 bg-white/95 hover:bg-ai-pale px-2.5 py-1 rounded-lg border border-suna-dark whitespace-nowrap flex items-center space-x-1.5 cursor-pointer shadow-2xs">
                 <i class="fa-solid fa-chart-line text-ai text-[10px]"></i>
                 <span>${heightText}<span class="text-slate-300 mx-1">/</span>${weightText}</span>
-                ${dateBadge ? `<span class="hidden sm:inline text-[9px] text-slate-400 font-normal">(${dateBadge})</span>` : ''}
+                ${dateBadge ? `<span class="text-[9px] text-slate-400 font-normal">(${dateBadge})</span>` : ''}
                 ${canEditBody ? '<i class="fa-solid fa-pen text-[9px] text-ai ml-0.5"></i>' : ''}
               </button>
 
@@ -4739,6 +4918,7 @@
       cycleMemberAttendance,
       cycleMatrixAttendance,
       markAllAttendance,
+      toggleShowPastAttendance,
       exportAttendanceToExcel,
       cycleTournamentEntry,
       openTournamentModal,
