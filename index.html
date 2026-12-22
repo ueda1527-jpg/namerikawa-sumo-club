@@ -381,6 +381,40 @@
         </button>
       </div>
 
+      <!-- 名簿並べ替えコントロールバー -->
+      <div class="coach-only hidden bg-white rounded-2xl p-3 border border-suna-dark shadow-xs flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <label for="memberSortSelect" class="text-xs font-black text-ai flex items-center space-x-1.5">
+            <i class="fa-solid fa-arrow-up-wide-short"></i>
+            <span>並べ替え</span>
+          </label>
+          <select id="memberSortSelect" onchange="handleMemberSortChange(this.value)"
+            class="px-2.5 py-1.5 rounded-xl border border-suna-dark bg-suna/50 text-xs font-bold text-slate-800 focus:outline-none focus:border-ai cursor-pointer">
+            <option value="custom">登録順・手動順</option>
+            <option value="category">区分（小学生→中学生→一般→指導者）</option>
+            <option value="grade">学年・役割順（高学年→低学年）</option>
+            <option value="name">氏名（あいうえお順）</option>
+            <option value="height">身長順</option>
+            <option value="weight">体重順</option>
+            <option value="gender">性別（男子・女子）</option>
+          </select>
+
+          <button type="button" id="memberSortDirBtn" onclick="toggleMemberSortDirection()"
+            class="px-2.5 py-1.5 rounded-xl bg-suna hover:bg-suna-dark text-slate-700 text-xs font-bold flex items-center space-x-1 cursor-pointer" title="昇順・降順を切替">
+            <i id="memberSortDirIcon" class="fa-solid fa-arrow-down-short-wide"></i>
+            <span id="memberSortDirLabel">昇順</span>
+          </button>
+        </div>
+
+        <div id="memberCustomOrderHint" class="flex items-center space-x-2 text-[11px]">
+          <span class="text-slate-500 font-bold">各行の ▲▼ で手動並べ替え可</span>
+          <button type="button" id="saveCustomOrderBtn" onclick="saveCurrentMemberOrderToCloud()"
+            class="hidden px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-ai-dark font-black cursor-pointer">
+            この並び順を全員に保存
+          </button>
+        </div>
+      </div>
+
       <!-- Excel / Googleスプレッドシートからの一括追加枠（指導者のみ） -->
       <div class="coach-only hidden bg-white rounded-2xl p-3.5 sm:p-5 border-2 border-dashed border-ai/30 shadow-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1418,11 +1452,15 @@
     let isCoachMode = false;
     let currentUserId = '';
     let pendingUserSelectId = '';
-    // 初期年月を起動日の年月に自動設定
     let calendarYear = todayObj.getFullYear();
     let calendarMonth = todayObj.getMonth();
     let selectedAttendanceTarget = '';
     let selectedDayDetailDate = '';
+
+    // 名簿並べ替えステート
+    let memberSortKey = 'custom';
+    let memberSortDir = 'asc'; // 'asc' | 'desc'
+    let hasUnsavedCustomOrder = false;
 
     // 稽古一括追加用ステート
     let bulkYear = todayObj.getFullYear();
@@ -1438,7 +1476,6 @@
     // PWA インストールプロンプト保持用
     let deferredPwaPrompt = null;
 
-    // 初期サンプルデータ（今月の日付をベースに生成）
     function buildDefaultData() {
       const y = todayObj.getFullYear();
       const m = todayObj.getMonth();
@@ -1628,6 +1665,7 @@
                 tournaments: Array.isArray(data.tournaments) ? data.tournaments : [],
                 attendance: data.attendance && typeof data.attendance === 'object' ? data.attendance : {}
               };
+              hasUnsavedCustomOrder = false;
               renderAll();
               updateSyncStatus('synced', '共有中');
             } finally {
@@ -3395,7 +3433,166 @@
       showToast('大会を削除しました');
     }
 
-    // ==================== 7. 名簿・体格記録＆推移・Excel取込 ====================
+    // ==================== 7. 名簿・並べ替え・体格記録＆推移・Excel取込 ====================
+    function getCategorySortRank(category) {
+      const ranks = { '小学生': 1, '中学生': 2, '一般': 3, '指導者': 4 };
+      return ranks[category] ?? 9;
+    }
+
+    function getGradeSortScore(member) {
+      const g = String(member.grade || '').trim();
+      const catRank = getCategorySortRank(member.category);
+      const numMatch = g.match(/(\d+)/);
+      const num = numMatch ? parseInt(numMatch[1], 10) : 0;
+
+      if (g.includes('監督')) return 990;
+      if (g.includes('コーチ') || g.includes('指導')) return 980;
+      if (member.category === '指導者') return 970;
+      if (member.category === '一般') return 900;
+      if (member.category === '中学生') return 200 + num;
+      if (member.category === '小学生') return 100 + num;
+      return catRank * 100 + num;
+    }
+
+    function getSortedMembersWithIndices() {
+      const indexed = appData.members.map((member, index) => ({ member, index }));
+      if (memberSortKey === 'custom') {
+        return indexed;
+      }
+
+      const dir = memberSortDir === 'desc' ? -1 : 1;
+      indexed.sort((a, b) => {
+        const ma = a.member;
+        const mb = b.member;
+        let cmp = 0;
+
+        switch (memberSortKey) {
+          case 'category':
+            cmp = getCategorySortRank(ma.category) - getCategorySortRank(mb.category);
+            if (cmp === 0) cmp = getGradeSortScore(mb) - getGradeSortScore(ma);
+            break;
+          case 'grade':
+            cmp = getGradeSortScore(ma) - getGradeSortScore(mb);
+            break;
+          case 'name':
+            cmp = String(ma.name || '').localeCompare(String(mb.name || ''), 'ja');
+            break;
+          case 'height': {
+            const ha = parseFloat(ma.height);
+            const hb = parseFloat(mb.height);
+            const validA = Number.isFinite(ha);
+            const validB = Number.isFinite(hb);
+            if (!validA && !validB) cmp = 0;
+            else if (!validA) return 1;
+            else if (!validB) return -1;
+            else cmp = ha - hb;
+            break;
+          }
+          case 'weight': {
+            const wa = parseFloat(ma.weight);
+            const wb = parseFloat(mb.weight);
+            const validA = Number.isFinite(wa);
+            const validB = Number.isFinite(wb);
+            if (!validA && !validB) cmp = 0;
+            else if (!validA) return 1;
+            else if (!validB) return -1;
+            else cmp = wa - wb;
+            break;
+          }
+          case 'gender':
+            cmp = String(ma.gender || '男子').localeCompare(String(mb.gender || '男子'), 'ja');
+            break;
+          default:
+            cmp = 0;
+        }
+
+        if (cmp === 0) return a.index - b.index;
+        return cmp * dir;
+      });
+
+      return indexed;
+    }
+
+    function handleMemberSortChange(key) {
+      if (!isCoachMode) {
+        showToast('名簿の並べ替えは指導者モードON時のみ可能です');
+        return;
+      }
+      memberSortKey = key || 'custom';
+      if (memberSortKey === 'grade') {
+        memberSortDir = 'desc'; // 高学年→低学年を既定に
+      } else if (memberSortKey === 'height' || memberSortKey === 'weight') {
+        memberSortDir = 'desc';
+      } else {
+        memberSortDir = 'asc';
+      }
+      renderMembers();
+    }
+
+    function toggleMemberSortDirection() {
+      if (!isCoachMode) {
+        showToast('名簿の並べ替えは指導者モードON時のみ可能です');
+        return;
+      }
+      memberSortDir = memberSortDir === 'asc' ? 'desc' : 'asc';
+      renderMembers();
+    }
+
+    function moveMemberOrder(memberId, delta) {
+      if (!isCoachMode) {
+        showToast('手動並べ替えは指導者モードON時のみ可能です');
+        return;
+      }
+      const idx = appData.members.findIndex((m) => m.id === memberId);
+      if (idx === -1) return;
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= appData.members.length) return;
+
+      const temp = appData.members[idx];
+      appData.members[idx] = appData.members[targetIdx];
+      appData.members[targetIdx] = temp;
+
+      memberSortKey = 'custom';
+      hasUnsavedCustomOrder = true;
+      renderAll();
+    }
+
+    async function saveCurrentMemberOrderToCloud() {
+      if (!isCoachMode) return;
+      await saveData();
+      hasUnsavedCustomOrder = false;
+      renderMembers();
+      showToast('名簿の並び順を全員に保存しました');
+    }
+
+    function updateMemberSortToolbarUI() {
+      const select = document.getElementById('memberSortSelect');
+      const dirBtn = document.getElementById('memberSortDirBtn');
+      const dirIcon = document.getElementById('memberSortDirIcon');
+      const dirLabel = document.getElementById('memberSortDirLabel');
+      const saveBtn = document.getElementById('saveCustomOrderBtn');
+
+      if (select) select.value = memberSortKey;
+      if (dirBtn) {
+        dirBtn.disabled = memberSortKey === 'custom';
+        dirBtn.className = memberSortKey === 'custom'
+          ? 'px-2.5 py-1.5 rounded-xl bg-suna/50 text-slate-400 text-xs font-bold flex items-center space-x-1 cursor-not-allowed'
+          : 'px-2.5 py-1.5 rounded-xl bg-suna hover:bg-suna-dark text-slate-700 text-xs font-bold flex items-center space-x-1 cursor-pointer';
+      }
+      if (dirIcon) {
+        dirIcon.className = memberSortDir === 'desc'
+          ? 'fa-solid fa-arrow-up-short-wide'
+          : 'fa-solid fa-arrow-down-short-wide';
+      }
+      if (dirLabel) {
+        dirLabel.textContent = memberSortDir === 'desc' ? '降順' : '昇順';
+      }
+      if (saveBtn) {
+        if (isCoachMode && hasUnsavedCustomOrder) saveBtn.classList.remove('hidden');
+        else saveBtn.classList.add('hidden');
+      }
+    }
+
     function updateMemberPhotoPreview(photoDataUrl) {
       const hidden = document.getElementById('memberPhotoData');
       const box = document.getElementById('memberPhotoPreviewBox');
@@ -3626,6 +3823,7 @@
     }
 
     function renderMembers() {
+      updateMemberSortToolbarUI();
       const container = document.getElementById('memberListContainer');
       if (!container) return;
 
@@ -3634,7 +3832,9 @@
         return;
       }
 
-      container.innerHTML = appData.members.map((m) => {
+      const sortedRows = getSortedMembersWithIndices();
+
+      container.innerHTML = sortedRows.map(({ member: m, index: rawIdx }) => {
         ensureMemberBodyHistory(m);
         const catStyle = getCategoryStyle(m.category);
         const isSelf = currentUserId === m.id;
@@ -3644,10 +3844,24 @@
         const heightText = m.height ? `${escapeHtml(m.height)}cm` : '-';
         const weightText = m.weight ? `${escapeHtml(m.weight)}kg` : '-';
         const dateBadge = latestRec && latestRec.date ? formatSlashMonthDayWeek(latestRec.date) : '';
+        const isFirst = rawIdx === 0;
+        const isLast = rawIdx === appData.members.length - 1;
 
         return `
           <div class="px-3 py-2.5 rounded-xl border ${catStyle.cardBg} ${isSelf ? 'ring-2 ring-ai' : ''} flex items-center justify-between gap-2">
             <div class="flex items-center space-x-2 min-w-0 flex-1">
+              ${isCoachMode ? `
+                <div class="flex flex-col shrink-0 -my-1">
+                  <button type="button" onclick="moveMemberOrder('${m.id}', -1)" ${isFirst ? 'disabled' : ''}
+                    class="w-5 h-4 rounded text-[9px] flex items-center justify-center ${isFirst ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-white hover:text-ai cursor-pointer'}" title="上へ移動">
+                    <i class="fa-solid fa-caret-up"></i>
+                  </button>
+                  <button type="button" onclick="moveMemberOrder('${m.id}', 1)" ${isLast ? 'disabled' : ''}
+                    class="w-5 h-4 rounded text-[9px] flex items-center justify-center ${isLast ? 'text-slate-300 cursor-not-allowed' : 'text-slate-600 hover:bg-white hover:text-ai cursor-pointer'}" title="下へ移動">
+                    <i class="fa-solid fa-caret-down"></i>
+                  </button>
+                </div>
+              ` : ''}
               ${renderMemberAvatar(m, 'w-9 h-9 rounded-full text-xs')}
               <span class="px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${catStyle.badge}">
                 ${escapeHtml(m.category || '小学生')}
@@ -4533,6 +4747,10 @@
       renderTournamentLineupInputs,
       handleSaveTournament,
       deleteTournament,
+      handleMemberSortChange,
+      toggleMemberSortDirection,
+      moveMemberOrder,
+      saveCurrentMemberOrderToCloud,
       handleMemberPhotoChange,
       clearMemberPhoto,
       openMemberModal,
