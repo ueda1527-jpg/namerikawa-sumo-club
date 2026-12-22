@@ -278,55 +278,17 @@
 
     <!-- ==================== 2. 出欠タブ ==================== -->
     <section id="section-attendance" class="hidden space-y-4">
-      <!-- 対象日程セレクタ＆一括操作 -->
-      <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-suna-dark shadow-xs space-y-3">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <div>
-            <h2 class="text-base font-black text-ai flex items-center space-x-2">
-              <i class="fa-solid fa-clipboard-user"></i>
-              <span>稽古・行事の出欠入力</span>
-            </h2>
-            <p class="text-[11px] text-slate-500 mt-0.5">
-              バッジをタップすると <strong>○出席 → △遅刻/早退 → ×欠席 → －未定</strong> の順に切り替わり、全員へ即時共有されます（本人・指導者のみ変更可）。
-            </p>
-          </div>
-          <div id="attendanceQuickAllBox" class="coach-only hidden flex items-center space-x-1.5">
-            <button type="button" onclick="markAllAttendance('present')"
-              class="px-2.5 py-1.5 rounded-xl bg-midori-light text-midori text-xs font-black hover:opacity-90 cursor-pointer">
-              全員 ○出席
-            </button>
-            <button type="button" onclick="markAllAttendance('unanswered')"
-              class="px-2.5 py-1.5 rounded-xl bg-suna text-slate-600 text-xs font-bold hover:bg-suna-dark cursor-pointer">
-              リセット
-            </button>
-          </div>
-        </div>
-
-        <div>
-          <label for="attendanceTargetSelect" class="block text-xs font-bold text-slate-600 mb-1">対象の稽古・行事を選択</label>
-          <select id="attendanceTargetSelect" onchange="handleAttendanceTargetChange(this.value)"
-            class="w-full px-3.5 py-2.5 rounded-xl border border-suna-dark bg-suna/40 text-sm font-bold text-slate-800 focus:outline-none focus:border-ai">
-          </select>
-        </div>
-
-        <div id="attendanceTargetInfo" class="p-3 rounded-xl bg-suna/70 border border-suna-dark text-xs space-y-1"></div>
-
-        <!-- 集計ピル -->
-        <div id="attendanceSummaryBadges" class="grid grid-cols-4 gap-2 text-center"></div>
-
-        <!-- メンバー別ワンタップ出欠リスト -->
-        <div id="attendanceMemberList" class="space-y-1.5"></div>
-      </div>
-
       <!-- 出欠一覧マトリクス＆Excel出力 -->
       <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-suna-dark shadow-xs space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 class="text-base font-black text-ai flex items-center space-x-2">
+            <h2 class="text-base font-black text-ai flex items-center space-x-2">
               <i class="fa-solid fa-table-list"></i>
-              <span>これまでの出欠一覧（集計表）</span>
-            </h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">稽古と行事ごとの出席数・出席率を確認できます。</p>
+              <span>出欠一覧（集計表・まとめて入力）</span>
+            </h2>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              表の各マス（<strong>○出席 / △遅刻・早退 / ×欠席 / －未定</strong>）をタップするとまとめて出欠を入力・変更できます（本人・指導者のみ）。
+            </p>
           </div>
           <button type="button" onclick="exportAttendanceToExcel()"
             class="px-3.5 py-2 rounded-xl bg-midori text-white text-xs font-black shadow-xs hover:opacity-95 flex items-center space-x-1.5 cursor-pointer">
@@ -2494,29 +2456,46 @@
 
         return `
           <div class="p-3 rounded-xl border border-suna-dark bg-suna/30 flex items-start justify-between gap-2">
-            <div class="min-w-0 space-y-0.5">
-              <div class="flex items-center flex-wrap gap-1.5">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="text-xs font-black text-slate-800">${formatSlashMonthDayWeek(item.date)}</span>
                 <span class="px-2 py-0.5 rounded-md text-[10px] font-black ${badgeStyle}">${kindLabel}</span>
-                <span class="text-xs sm:text-sm font-black text-slate-800">${formatSlashMonthDayWeek(item.date)}</span>
-                ${item.time ? `<span class="text-xs font-bold text-slate-600">${escapeHtml(item.time)}</span>` : ''}
+                <span class="text-xs sm:text-sm font-black text-slate-800 truncate">${escapeHtml(item.title)}</span>
               </div>
-              <div class="text-sm font-black text-ai">${escapeHtml(item.title)}</div>
-              ${item.location ? `<div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot mr-1 text-slate-400"></i>${escapeHtml(item.location)}</div>` : ''}
+              <div class="text-[11px] text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5">
+                ${item.time ? `<span><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(item.time)}</span>` : ''}
+                ${item.location ? `<span><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(item.location)}</span>` : ''}
+              </div>
               ${item.note ? `<div class="text-[11px] text-slate-500">${escapeHtml(item.note)}</div>` : ''}
             </div>
-
-            ${isCoachMode ? `
-              <div class="flex items-center space-x-1 shrink-0">
-                <button type="button" onclick="${item.kind === 'tournament' ? `openTournamentModal('${item.id}')` : `openScheduleModal('${item.kind}', '${item.id}')`}"
-                  class="w-8 h-8 rounded-lg bg-white border border-suna-dark text-slate-600 hover:text-ai flex items-center justify-center cursor-pointer" title="編集">
-                  <i class="fa-solid fa-pen text-xs"></i>
+            <div class="flex items-center space-x-1 shrink-0">
+              ${item.kind !== 'tournament' ? `
+                <button type="button" onclick="handleAttendanceTargetChange('${item.kind}:${item.id}'); switchTab('attendance');"
+                  class="px-2.5 py-1.5 rounded-lg bg-white border border-suna-dark text-[11px] font-black text-ai hover:bg-ai-pale cursor-pointer">
+                  出欠
                 </button>
-                <button type="button" onclick="${item.kind === 'tournament' ? `deleteTournament('${item.id}')` : `deleteSchedule('${item.kind}', '${item.id}')`}"
-                  class="w-8 h-8 rounded-lg bg-white border border-red-200 text-aka hover:bg-aka-light flex items-center justify-center cursor-pointer" title="削除">
-                  <i class="fa-solid fa-trash text-xs"></i>
+              ` : `
+                <button type="button" onclick="switchTab('tournaments');"
+                  class="px-2.5 py-1.5 rounded-lg bg-white border border-suna-dark text-[11px] font-black text-aka hover:bg-aka-light cursor-pointer">
+                  大会
                 </button>
-              </div>
-            ` : ''}
+              `}
+              ${isCoachMode ? (item.kind === 'tournament' ? `
+                <button type="button" onclick="openTournamentModal('${item.id}')"
+                  class="w-7 h-7 rounded-lg bg-white border border-suna-dark text-slate-600 hover:bg-ai-pale hover:text-ai flex items-center justify-center cursor-pointer" title="編集">
+                  <i class="fa-solid fa-pen text-[10px]"></i>
+                </button>
+              ` : `
+                <button type="button" onclick="openScheduleModal('${item.kind}', '${item.id}')"
+                  class="w-7 h-7 rounded-lg bg-white border border-suna-dark text-slate-600 hover:bg-ai-pale hover:text-ai flex items-center justify-center cursor-pointer" title="編集">
+                  <i class="fa-solid fa-pen text-[10px]"></i>
+                </button>
+                <button type="button" onclick="deleteSchedule('${item.kind}', '${item.id}')"
+                  class="w-7 h-7 rounded-lg bg-white border border-red-200 text-aka hover:bg-aka-light flex items-center justify-center cursor-pointer" title="削除">
+                  <i class="fa-solid fa-trash text-[10px]"></i>
+                </button>
+              `) : ''}
+            </div>
           </div>
         `;
       }).join('');
@@ -2524,44 +2503,75 @@
 
     function openDayDetailModal(dateStr) {
       selectedDayDetailDate = dateStr;
-      document.getElementById('dayDetailTitle').textContent = `${formatFullDateJP(dateStr)} の予定`;
-      const body = document.getElementById('dayDetailBody');
+      const titleEl = document.getElementById('dayDetailTitle');
+      const bodyEl = document.getElementById('dayDetailBody');
+      if (!titleEl || !bodyEl) return;
+
+      titleEl.textContent = formatFullDateJP(dateStr);
       const items = getAllSchedulesForDate(dateStr);
 
       if (items.length === 0) {
-        body.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-suna/50 rounded-xl">この日の予定はありません。</div>`;
+        bodyEl.innerHTML = `<div class="p-4 text-center text-xs text-slate-400 bg-suna/50 rounded-xl">この日の予定はありません。</div>`;
       } else {
-        body.innerHTML = items.map((it) => {
-          const badge = it.kind === 'practice' ? 'bg-ai text-white' : it.kind === 'event' ? 'bg-midori text-white' : 'bg-aka text-white';
-          const label = it.kind === 'practice' ? '稽古' : it.kind === 'event' ? '行事' : '大会';
+        bodyEl.innerHTML = items.map((it) => {
+          const badgeStyle = it.kind === 'practice'
+            ? 'bg-ai-pale text-ai'
+            : it.kind === 'event'
+              ? 'bg-midori-light text-midori'
+              : 'bg-aka-light text-aka';
+          const kindLabel = it.kind === 'practice' ? '稽古' : it.kind === 'event' ? '行事' : '大会';
           return `
-            <div class="p-3 rounded-xl border border-suna-dark bg-suna/40 space-y-1">
-              <div class="flex items-center justify-between">
-                <span class="px-2 py-0.5 rounded text-[10px] font-black ${badge}">${label}</span>
-                ${isCoachMode ? `
-                  <div class="flex items-center space-x-1">
-                    <button type="button" onclick="closeModal('dayDetailModal'); ${it.kind === 'tournament' ? `openTournamentModal('${it.id}')` : `openScheduleModal('${it.kind}', '${it.id}')`}"
-                      class="px-2 py-1 rounded bg-white border border-suna-dark text-[11px] font-bold text-ai cursor-pointer">編集</button>
+            <div class="p-3 rounded-xl border border-suna-dark bg-suna/35 space-y-1.5">
+              <div class="flex items-start justify-between gap-2">
+                <div class="space-y-0.5 min-w-0">
+                  <div class="flex items-center space-x-1.5">
+                    <span class="px-2 py-0.5 rounded text-[10px] font-black ${badgeStyle}">${kindLabel}</span>
+                    <span class="text-sm font-black text-slate-800 truncate">${escapeHtml(it.title)}</span>
                   </div>
-                ` : ''}
+                  <div class="text-xs text-slate-600 flex flex-wrap gap-x-2.5 gap-y-0.5">
+                    ${it.time ? `<span><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(it.time)}</span>` : ''}
+                    ${it.location ? `<span><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(it.location)}</span>` : ''}
+                  </div>
+                  ${it.note ? `<div class="text-[11px] text-slate-500">${escapeHtml(it.note)}</div>` : ''}
+                </div>
               </div>
-              <div class="text-sm font-black text-slate-800">${escapeHtml(it.title)}</div>
-              ${it.time ? `<div class="text-xs text-slate-600"><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(it.time)}</div>` : ''}
-              ${it.location ? `<div class="text-xs text-slate-600"><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(it.location)}</div>` : ''}
-              ${it.note ? `<div class="text-xs text-slate-500">${escapeHtml(it.note)}</div>` : ''}
+              <div class="flex items-center justify-end space-x-1.5 pt-1">
+                ${it.kind !== 'tournament' ? `
+                  <button type="button" onclick="closeModal('dayDetailModal'); handleAttendanceTargetChange('${it.kind}:${it.id}'); switchTab('attendance');"
+                    class="px-3 py-1 rounded-lg bg-white border border-suna-dark text-[11px] font-black text-ai hover:bg-ai-pale cursor-pointer">
+                    出欠入力へ
+                  </button>
+                ` : `
+                  <button type="button" onclick="closeModal('dayDetailModal'); switchTab('tournaments');"
+                    class="px-3 py-1 rounded-lg bg-white border border-suna-dark text-[11px] font-black text-aka hover:bg-aka-light cursor-pointer">
+                    大会タブへ
+                  </button>
+                `}
+                ${isCoachMode ? (it.kind === 'tournament' ? `
+                  <button type="button" onclick="closeModal('dayDetailModal'); openTournamentModal('${it.id}');"
+                    class="px-2.5 py-1 rounded-lg bg-ai text-white text-[11px] font-bold cursor-pointer">
+                    編集
+                  </button>
+                ` : `
+                  <button type="button" onclick="closeModal('dayDetailModal'); openScheduleModal('${it.kind}', '${it.id}');"
+                    class="px-2.5 py-1 rounded-lg bg-ai text-white text-[11px] font-bold cursor-pointer">
+                    編集
+                  </button>
+                  <button type="button" onclick="deleteSchedule('${it.kind}', '${it.id}'); openDayDetailModal('${dateStr}');"
+                    class="px-2.5 py-1 rounded-lg bg-aka-light text-aka text-[11px] font-bold cursor-pointer">
+                    削除
+                  </button>
+                `) : ''}
+              </div>
             </div>
           `;
         }).join('');
       }
-      updateCoachModeUI();
+
       openModal('dayDetailModal');
     }
 
     function addScheduleFromDayDetail(kind) {
-      if (!isCoachMode) {
-        showToast('予定の追加は指導者モードをONにしてください');
-        return;
-      }
       const dateStr = selectedDayDetailDate;
       closeModal('dayDetailModal');
       if (kind === 'tournament') {
@@ -2579,36 +2589,37 @@
       document.getElementById('editingScheduleType').value = type;
       document.getElementById('editingScheduleId').value = id || '';
       const titleEl = document.getElementById('scheduleModalTitle');
-      const label = type === 'practice' ? '稽古' : '行事';
 
-      if (id) {
-        const list = type === 'practice' ? appData.practices : appData.events;
-        const item = list.find((x) => x.id === id);
-        if (!item) return;
-        titleEl.textContent = `${label}を編集`;
-        document.getElementById('scheduleTitle').value = item.title;
-        document.getElementById('scheduleDate').value = item.date;
-        document.getElementById('scheduleTime').value = item.time || '';
-        document.getElementById('scheduleLocation').value = item.location || '';
-        document.getElementById('scheduleNote').value = item.note || '';
+      const list = type === 'event' ? appData.events : appData.practices;
+      const existing = id ? list.find((item) => item.id === id) : null;
+
+      if (existing) {
+        titleEl.textContent = type === 'event' ? '行事を編集' : '稽古を編集';
+        document.getElementById('scheduleTitle').value = existing.title || '';
+        document.getElementById('scheduleDate').value = existing.date || '';
+        document.getElementById('scheduleTime').value = existing.time || '';
+        document.getElementById('scheduleLocation').value = existing.location || '';
+        document.getElementById('scheduleNote').value = existing.note || '';
       } else {
-        titleEl.textContent = `${label}を追加`;
-        document.getElementById('scheduleTitle').value = type === 'practice' ? '通常稽古' : '';
+        titleEl.textContent = type === 'event' ? '行事を追加' : '稽古を追加';
+        document.getElementById('scheduleTitle').value = type === 'event' ? '' : '通常稽古';
         document.getElementById('scheduleDate').value = defaultDate || formatDateStr(calendarYear, calendarMonth, 1);
-        document.getElementById('scheduleTime').value = type === 'practice' ? '18:30〜20:30' : '';
+        document.getElementById('scheduleTime').value = type === 'event' ? '' : '18:30〜20:30';
         document.getElementById('scheduleLocation').value = '滑川市総合体育センター 相撲場';
         document.getElementById('scheduleNote').value = '';
       }
+
       openModal('scheduleModal');
     }
 
     async function handleSaveSchedule(e) {
       e.preventDefault();
       if (!isCoachMode) return;
-      const type = document.getElementById('editingScheduleType').value;
+
+      const type = document.getElementById('editingScheduleType').value || 'practice';
       const id = document.getElementById('editingScheduleId').value;
       const payload = {
-        id: id || `${type === 'practice' ? 'p' : 'e'}_${Date.now()}`,
+        id: id || `${type === 'event' ? 'e' : 'p'}_${Date.now()}`,
         title: document.getElementById('scheduleTitle').value.trim(),
         date: document.getElementById('scheduleDate').value,
         time: document.getElementById('scheduleTime').value.trim(),
@@ -2616,9 +2627,9 @@
         note: document.getElementById('scheduleNote').value.trim()
       };
 
-      const targetList = type === 'practice' ? appData.practices : appData.events;
+      const targetList = type === 'event' ? appData.events : appData.practices;
       if (id) {
-        const idx = targetList.findIndex((x) => x.id === id);
+        const idx = targetList.findIndex((item) => item.id === id);
         if (idx !== -1) targetList[idx] = payload;
       } else {
         targetList.push(payload);
@@ -2632,25 +2643,26 @@
 
     async function deleteSchedule(type, id) {
       if (!isCoachMode) return;
-      if (type === 'practice') {
-        appData.practices = appData.practices.filter((x) => x.id !== id);
-        delete appData.attendance[`practice:${id}`];
+      if (type === 'event') {
+        appData.events = appData.events.filter((e) => e.id !== id);
       } else {
-        appData.events = appData.events.filter((x) => x.id !== id);
-        delete appData.attendance[`event:${id}`];
+        appData.practices = appData.practices.filter((p) => p.id !== id);
       }
+      delete appData.attendance[`${type}:${id}`];
       await saveData();
       renderAll();
       showToast('予定を削除しました');
     }
 
-    // ==================== 4B. 稽古の一括追加モーダル ====================
     function openBulkPracticeModal() {
-      if (!isCoachMode) return;
+      if (!isCoachMode) {
+        showToast('稽古の一括追加は指導者モードをONにしてください');
+        return;
+      }
       bulkYear = calendarYear;
       bulkMonth = calendarMonth;
       bulkSelectedDates = new Set();
-      renderBulkPracticeModal();
+      renderBulkPracticeCalendar();
       openModal('bulkPracticeModal');
     }
 
@@ -2663,86 +2675,82 @@
         bulkMonth = 0;
         bulkYear++;
       }
-      renderBulkPracticeModal();
+      bulkSelectedDates = new Set();
+      renderBulkPracticeCalendar();
     }
 
-    function toggleBulkWeekday(weekdayIndex) {
+    function toggleBulkWeekday(jsDayOfWeek) {
       const daysInMonth = new Date(bulkYear, bulkMonth + 1, 0).getDate();
-      const matchingDates = [];
+      const targetDates = [];
       for (let d = 1; d <= daysInMonth; d++) {
         const dt = new Date(bulkYear, bulkMonth, d);
-        if (dt.getDay() === weekdayIndex) {
-          matchingDates.push(formatDateStr(bulkYear, bulkMonth, d));
+        if (dt.getDay() === jsDayOfWeek) {
+          targetDates.push(formatDateStr(bulkYear, bulkMonth, d));
         }
       }
-      const allSelected = matchingDates.every((ds) => bulkSelectedDates.has(ds));
-      if (allSelected) {
-        matchingDates.forEach((ds) => bulkSelectedDates.delete(ds));
-      } else {
-        matchingDates.forEach((ds) => bulkSelectedDates.add(ds));
-      }
-      renderBulkPracticeModal();
+      const allSelected = targetDates.length > 0 && targetDates.every((ds) => bulkSelectedDates.has(ds));
+      targetDates.forEach((ds) => {
+        if (allSelected) bulkSelectedDates.delete(ds);
+        else bulkSelectedDates.add(ds);
+      });
+      renderBulkPracticeCalendar();
     }
 
     function toggleBulkSingleDate(dateStr) {
-      if (bulkSelectedDates.has(dateStr)) {
-        bulkSelectedDates.delete(dateStr);
-      } else {
-        bulkSelectedDates.add(dateStr);
-      }
-      renderBulkPracticeModal();
+      if (bulkSelectedDates.has(dateStr)) bulkSelectedDates.delete(dateStr);
+      else bulkSelectedDates.add(dateStr);
+      renderBulkPracticeCalendar();
     }
 
-    function renderBulkPracticeModal() {
-      document.getElementById('bulkMonthLabel').textContent = `${bulkYear}年 ${bulkMonth + 1}月`;
-      document.getElementById('bulkSelectedCountBadge').textContent = `${bulkSelectedDates.size}日選択中`;
+    function renderBulkPracticeCalendar() {
+      const label = document.getElementById('bulkMonthLabel');
+      const wdContainer = document.getElementById('bulkWeekdayButtons');
+      const grid = document.getElementById('bulkCalendarGrid');
+      const countBadge = document.getElementById('bulkSelectedCountBadge');
+      if (!label || !wdContainer || !grid || !countBadge) return;
 
-      const daysInMonth = new Date(bulkYear, bulkMonth + 1, 0).getDate();
-      const rawFirstDay = new Date(bulkYear, bulkMonth, 1).getDay();
-      const firstDayOffset = (rawFirstDay + 6) % 7;
+      label.textContent = `${bulkYear}年 ${bulkMonth + 1}月`;
+      countBadge.textContent = `${bulkSelectedDates.size}日選択中`;
 
-      const mondayStartWeekdays = [
-        { label: '月', jsDay: 1 },
-        { label: '火', jsDay: 2 },
-        { label: '水', jsDay: 3 },
-        { label: '木', jsDay: 4 },
-        { label: '金', jsDay: 5 },
-        { label: '土', jsDay: 6 },
-        { label: '日', jsDay: 0 }
+      const mondayOrder = [
+        { label: '月', js: 1 }, { label: '火', js: 2 }, { label: '水', js: 3 },
+        { label: '木', js: 4 }, { label: '金', js: 5 }, { label: '土', js: 6 }, { label: '日', js: 0 }
       ];
-      const weekdayBtnsEl = document.getElementById('bulkWeekdayButtons');
-      weekdayBtnsEl.innerHTML = mondayStartWeekdays.map(({ label, jsDay }) => {
-        const matching = [];
+      const daysInMonth = new Date(bulkYear, bulkMonth + 1, 0).getDate();
+
+      wdContainer.innerHTML = mondayOrder.map((wd) => {
+        const wdDates = [];
         for (let d = 1; d <= daysInMonth; d++) {
-          if (new Date(bulkYear, bulkMonth, d).getDay() === jsDay) {
-            matching.push(formatDateStr(bulkYear, bulkMonth, d));
+          if (new Date(bulkYear, bulkMonth, d).getDay() === wd.js) {
+            wdDates.push(formatDateStr(bulkYear, bulkMonth, d));
           }
         }
-        const active = matching.length > 0 && matching.every((ds) => bulkSelectedDates.has(ds));
+        const active = wdDates.length > 0 && wdDates.every((ds) => bulkSelectedDates.has(ds));
         return `
-          <button type="button" onclick="toggleBulkWeekday(${jsDay})"
-            class="py-1.5 rounded-xl text-xs font-black border transition cursor-pointer ${active ? 'bg-ai text-white border-ai shadow-2xs' : 'bg-suna text-slate-700 border-suna-dark hover:bg-ai-pale'}">
-            ${label}
+          <button type="button" onclick="toggleBulkWeekday(${wd.js})"
+            class="py-1.5 rounded-lg text-xs font-black border transition cursor-pointer ${active ? 'bg-ai text-white border-ai' : 'bg-white text-slate-700 border-suna-dark hover:bg-ai-pale'}">
+            ${wd.label}
           </button>
         `;
       }).join('');
 
-      const gridEl = document.getElementById('bulkCalendarGrid');
+      const rawFirstDay = new Date(bulkYear, bulkMonth, 1).getDay();
+      const firstDayOffset = (rawFirstDay + 6) % 7;
       let html = '';
       for (let i = 0; i < firstDayOffset; i++) {
-        html += `<div class="h-9"></div>`;
+        html += `<div class="h-8"></div>`;
       }
       for (let d = 1; d <= daysInMonth; d++) {
         const ds = formatDateStr(bulkYear, bulkMonth, d);
         const selected = bulkSelectedDates.has(ds);
         html += `
           <button type="button" onclick="toggleBulkSingleDate('${ds}')"
-            class="h-9 rounded-lg text-xs font-black border transition cursor-pointer ${selected ? 'bg-ai text-white border-ai shadow-2xs' : 'bg-white text-slate-700 border-suna-dark hover:bg-ai-pale/50'}">
+            class="h-8 rounded-lg text-xs font-black border transition cursor-pointer ${selected ? 'bg-ai text-white border-ai shadow-2xs' : 'bg-white text-slate-700 border-suna-dark hover:bg-ai-pale'}">
             ${d}
           </button>
         `;
       }
-      gridEl.innerHTML = html;
+      grid.innerHTML = html;
     }
 
     async function handleSaveBulkPractices(e) {
@@ -2752,15 +2760,16 @@
         showToast('追加する日付を1日以上選択してください');
         return;
       }
+
       const title = document.getElementById('bulkPracticeTitle').value.trim() || '通常稽古';
       const time = document.getElementById('bulkPracticeTime').value.trim();
       const location = document.getElementById('bulkPracticeLocation').value.trim();
       const note = document.getElementById('bulkPracticeNote').value.trim();
 
-      const sorted = Array.from(bulkSelectedDates).sort();
-      sorted.forEach((dateStr, idx) => {
+      const sortedDates = Array.from(bulkSelectedDates).sort();
+      sortedDates.forEach((dateStr, idx) => {
         appData.practices.push({
-          id: `p_${Date.now()}_${idx}`,
+          id: `p_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
           title,
           date: dateStr,
           time,
@@ -2772,93 +2781,62 @@
       await saveData();
       closeModal('bulkPracticeModal');
       renderAll();
-      showToast(`${sorted.length}日分の稽古を一括登録しました`);
+      showToast(`${sortedDates.length}日分の稽古を一括登録しました`);
     }
 
-    // ==================== 5. 出欠管理・集計表・Excel出力 ====================
+    // ==================== 5. 出欠管理・集計表 ====================
     const ATTENDANCE_STATUS_ORDER = ['present', 'late', 'absent', 'unanswered'];
+
+    function getAllAttendanceTargets() {
+      const targets = [];
+      appData.practices.forEach((p) => {
+        targets.push({ key: `practice:${p.id}`, type: 'practice', kind: '稽古', id: p.id, date: p.date, title: p.title, time: p.time, location: p.location, note: p.note });
+      });
+      appData.events.forEach((ev) => {
+        targets.push({ key: `event:${ev.id}`, type: 'event', kind: '行事', id: ev.id, date: ev.date, title: ev.title, time: ev.time, location: ev.location, note: ev.note });
+      });
+      targets.sort((a, b) => a.date.localeCompare(b.date));
+      return targets;
+    }
 
     function getAttendanceBadgeConfig(status) {
       switch (status) {
         case 'present':
-          return { symbol: '○', label: '○ 出席', cls: 'bg-midori text-white border-midori' };
+          return { symbol: '○', label: '出席', cls: 'bg-midori text-white border-midori' };
         case 'late':
-          return { symbol: '△', label: '△ 遅刻/早退', cls: 'bg-amber-500 text-white border-amber-500' };
+          return { symbol: '△', label: '遅刻/早退', cls: 'bg-amber-500 text-white border-amber-500' };
         case 'absent':
-          return { symbol: '×', label: '× 欠席', cls: 'bg-aka text-white border-aka' };
+          return { symbol: '×', label: '欠席', cls: 'bg-aka text-white border-aka' };
         default:
-          return { symbol: '－', label: '－ 未定', cls: 'bg-slate-100 text-slate-600 border-slate-300' };
+          return { symbol: '－', label: '未定', cls: 'bg-slate-100 text-slate-600 border-slate-300' };
       }
-    }
-
-    function getAllAttendanceTargets() {
-      const list = [];
-      appData.practices.forEach((p) => {
-        list.push({ key: `practice:${p.id}`, kind: '稽古', date: p.date, title: p.title, time: p.time, location: p.location, note: p.note });
-      });
-      appData.events.forEach((e) => {
-        list.push({ key: `event:${e.id}`, kind: '行事', date: e.date, title: e.title, time: e.time, location: e.location, note: e.note });
-      });
-      list.sort((a, b) => a.date.localeCompare(b.date));
-      return list;
     }
 
     function handleAttendanceTargetChange(key) {
-      selectedAttendanceTarget = key;
+      selectedAttendanceTarget = key || '';
       renderAttendanceSection();
-    }
-
-    async function cycleMemberAttendance(memberId) {
-      if (!canEditMemberRecord(memberId)) {
-        showToast('右上の操作者（自分）を選択すると入力できます');
-        return;
-      }
-      if (!selectedAttendanceTarget) return;
-      if (!appData.attendance[selectedAttendanceTarget]) {
-        appData.attendance[selectedAttendanceTarget] = {};
-      }
-      const current = appData.attendance[selectedAttendanceTarget][memberId] || 'unanswered';
-      const nextIdx = (ATTENDANCE_STATUS_ORDER.indexOf(current) + 1) % ATTENDANCE_STATUS_ORDER.length;
-      appData.attendance[selectedAttendanceTarget][memberId] = ATTENDANCE_STATUS_ORDER[nextIdx];
-      renderAttendanceSection();
-      renderAttendanceSheet();
-      await saveData();
-    }
-
-    async function markAllAttendance(status) {
-      if (!isCoachMode || !selectedAttendanceTarget) return;
-      if (!appData.attendance[selectedAttendanceTarget]) {
-        appData.attendance[selectedAttendanceTarget] = {};
-      }
-      appData.members.forEach((m) => {
-        appData.attendance[selectedAttendanceTarget][m.id] = status;
-      });
-      renderAttendanceSection();
-      renderAttendanceSheet();
-      await saveData();
-      showToast('全員分の出欠を更新しました');
     }
 
     function renderAttendanceSection() {
       const select = document.getElementById('attendanceTargetSelect');
       const infoEl = document.getElementById('attendanceTargetInfo');
-      const summaryEl = document.getElementById('attendanceSummaryBadges');
+      const badgesEl = document.getElementById('attendanceSummaryBadges');
       const listEl = document.getElementById('attendanceMemberList');
-      if (!select || !infoEl || !summaryEl || !listEl) return;
+      if (!select || !infoEl || !badgesEl || !listEl) return;
 
       const targets = getAllAttendanceTargets();
       if (targets.length === 0) {
-        select.innerHTML = '<option value="">稽古・行事が登録されていません</option>';
-        infoEl.innerHTML = '<div class="text-slate-400">日程タブから稽古や行事を追加してください。</div>';
-        summaryEl.innerHTML = '';
+        select.innerHTML = `<option value="">登録されている稽古・行事がありません</option>`;
+        infoEl.innerHTML = `<span class="text-slate-400">まずは日程タブから稽古や行事を追加してください。</span>`;
+        badgesEl.innerHTML = '';
         listEl.innerHTML = '';
         return;
       }
 
-      if (!targets.some((t) => t.key === selectedAttendanceTarget)) {
+      if (!selectedAttendanceTarget || !targets.some((t) => t.key === selectedAttendanceTarget)) {
         const todayStr = formatDateStr(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate());
-        const upcoming = targets.find((t) => t.date >= todayStr);
-        selectedAttendanceTarget = upcoming ? upcoming.key : targets[0].key;
+        const upcoming = targets.find((t) => t.date >= todayStr) || targets[0];
+        selectedAttendanceTarget = upcoming.key;
       }
 
       select.innerHTML = targets.map((t) => `
@@ -2867,68 +2845,89 @@
         </option>
       `).join('');
 
-      const activeTarget = targets.find((t) => t.key === selectedAttendanceTarget);
+      const active = targets.find((t) => t.key === selectedAttendanceTarget);
+      const recordMap = appData.attendance[active.key] || {};
+
       infoEl.innerHTML = `
-        <div class="font-black text-ai">${formatFullDateJP(activeTarget.date)}　${escapeHtml(activeTarget.title)}</div>
-        <div class="text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5">
-          ${activeTarget.time ? `<span><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(activeTarget.time)}</span>` : ''}
-          ${activeTarget.location ? `<span><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(activeTarget.location)}</span>` : ''}
+        <div class="flex flex-wrap items-center gap-2 font-black text-slate-800">
+          <span class="px-2 py-0.5 rounded text-[10px] ${active.type === 'practice' ? 'bg-ai-pale text-ai' : 'bg-midori-light text-midori'}">${active.kind}</span>
+          <span>${formatFullDateJP(active.date)}</span>
+          <span>${escapeHtml(active.title)}</span>
         </div>
-        ${activeTarget.note ? `<div class="text-slate-500">${escapeHtml(activeTarget.note)}</div>` : ''}
+        <div class="text-slate-600 flex flex-wrap gap-x-3 gap-y-0.5">
+          ${active.time ? `<span><i class="fa-regular fa-clock mr-1"></i>${escapeHtml(active.time)}</span>` : ''}
+          ${active.location ? `<span><i class="fa-solid fa-location-dot mr-1"></i>${escapeHtml(active.location)}</span>` : ''}
+          ${active.note ? `<span><i class="fa-regular fa-note-sticky mr-1"></i>${escapeHtml(active.note)}</span>` : ''}
+        </div>
       `;
 
-      const recordMap = appData.attendance[selectedAttendanceTarget] || {};
-      let cPresent = 0, cLate = 0, cAbsent = 0, cUnanswered = 0;
-
+      let cntPresent = 0, cntLate = 0, cntAbsent = 0, cntUnanswered = 0;
       appData.members.forEach((m) => {
         const st = recordMap[m.id] || 'unanswered';
-        if (st === 'present') cPresent++;
-        else if (st === 'late') cLate++;
-        else if (st === 'absent') cAbsent++;
-        else cUnanswered++;
+        if (st === 'present') cntPresent++;
+        else if (st === 'late') cntLate++;
+        else if (st === 'absent') cntAbsent++;
+        else cntUnanswered++;
       });
 
-      summaryEl.innerHTML = `
-        <div class="p-2 rounded-xl bg-midori-light border border-midori/20">
-          <div class="text-[10px] font-bold text-midori">○ 出席</div>
-          <div class="text-base font-black text-midori">${cPresent}名</div>
-        </div>
-        <div class="p-2 rounded-xl bg-amber-50 border border-amber-200">
-          <div class="text-[10px] font-bold text-amber-700">△ 遅刻/早退</div>
-          <div class="text-base font-black text-amber-700">${cLate}名</div>
-        </div>
-        <div class="p-2 rounded-xl bg-aka-light border border-aka/20">
-          <div class="text-[10px] font-bold text-aka">× 欠席</div>
-          <div class="text-base font-black text-aka">${cAbsent}名</div>
-        </div>
-        <div class="p-2 rounded-xl bg-slate-100 border border-slate-200">
-          <div class="text-[10px] font-bold text-slate-600">－ 未定</div>
-          <div class="text-base font-black text-slate-700">${cUnanswered}名</div>
-        </div>
+      badgesEl.innerHTML = `
+        <div class="p-2 rounded-xl bg-midori-light text-midori border border-midori/20"><div class="text-[10px] font-bold">○ 出席</div><div class="text-base font-black">${cntPresent}名</div></div>
+        <div class="p-2 rounded-xl bg-amber-50 text-amber-700 border border-amber-200"><div class="text-[10px] font-bold">△ 遅刻/早退</div><div class="text-base font-black">${cntLate}名</div></div>
+        <div class="p-2 rounded-xl bg-aka-light text-aka border border-aka/20"><div class="text-[10px] font-bold">× 欠席</div><div class="text-base font-black">${cntAbsent}名</div></div>
+        <div class="p-2 rounded-xl bg-slate-100 text-slate-600 border border-slate-200"><div class="text-[10px] font-bold">－ 未定</div><div class="text-base font-black">${cntUnanswered}名</div></div>
       `;
 
       listEl.innerHTML = appData.members.map((m) => {
         const st = recordMap[m.id] || 'unanswered';
         const badge = getAttendanceBadgeConfig(st);
-        const catStyle = getCategoryStyle(m.category);
         const editable = canEditMemberRecord(m.id);
-
+        const catStyle = getCategoryStyle(m.category);
         return `
-          <div class="px-3 py-2 rounded-xl border border-suna-dark bg-white flex items-center justify-between gap-2">
+          <div class="px-3 py-2 rounded-xl border ${catStyle.cardBg} flex items-center justify-between gap-2">
             <div class="flex items-center space-x-2 min-w-0">
               ${renderMemberAvatar(m, 'w-7 h-7 rounded-full text-[11px]')}
-              <span class="px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${catStyle.badge}">${escapeHtml(m.category)}</span>
+              <span class="px-1.5 py-0.5 rounded text-[9px] font-black shrink-0 ${catStyle.badge}">${escapeHtml(m.category)}</span>
               <span class="text-xs sm:text-sm font-black text-slate-800 truncate">${escapeHtml(m.name)}</span>
               ${m.grade ? `<span class="text-[11px] font-bold text-slate-500 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
             </div>
-
             <button type="button" onclick="cycleMemberAttendance('${m.id}')"
-              class="px-3 py-1.5 rounded-xl border text-xs font-black min-w-[104px] text-center transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-90 shadow-2xs' : 'opacity-65 cursor-not-allowed'}">
-              ${badge.label}
+              class="px-3 py-1.5 rounded-xl border text-xs font-black min-w-[96px] text-center transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-90' : 'opacity-65 cursor-not-allowed'}">
+              ${badge.symbol} ${badge.label}
             </button>
           </div>
         `;
       }).join('');
+    }
+
+    async function cycleMemberAttendance(memberId) {
+      if (!selectedAttendanceTarget) return;
+      await cycleMatrixAttendance(selectedAttendanceTarget, memberId);
+    }
+
+    async function cycleMatrixAttendance(targetKey, memberId) {
+      if (!canEditMemberRecord(memberId)) {
+        showToast('右上の操作者（自分）を選択すると入力できます');
+        return;
+      }
+      if (!appData.attendance[targetKey]) appData.attendance[targetKey] = {};
+      const current = appData.attendance[targetKey][memberId] || 'unanswered';
+      const nextIdx = (ATTENDANCE_STATUS_ORDER.indexOf(current) + 1) % ATTENDANCE_STATUS_ORDER.length;
+      appData.attendance[targetKey][memberId] = ATTENDANCE_STATUS_ORDER[nextIdx];
+      renderAttendanceSection();
+      renderAttendanceSheet();
+      await saveData();
+    }
+
+    async function markAllAttendance(status) {
+      if (!isCoachMode || !selectedAttendanceTarget) return;
+      if (!appData.attendance[selectedAttendanceTarget]) appData.attendance[selectedAttendanceTarget] = {};
+      appData.members.forEach((m) => {
+        appData.attendance[selectedAttendanceTarget][m.id] = status;
+      });
+      renderAttendanceSection();
+      renderAttendanceSheet();
+      await saveData();
+      showToast(status === 'present' ? '全員を「○出席」にしました' : '出欠をリセットしました');
     }
 
     function renderAttendanceSheet() {
@@ -2937,7 +2936,7 @@
 
       const targets = getAllAttendanceTargets();
       if (targets.length === 0 || appData.members.length === 0) {
-        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">表示できる出欠履歴がありません。</div>`;
+        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">表示できる出欠データがありません。</div>`;
         return;
       }
 
@@ -2945,9 +2944,9 @@
       const eventTargets = targets.filter((t) => t.kind === '行事');
 
       const headerCols = targets.map((t) => `
-        <th class="px-2 py-2 text-center border-l border-suna-dark min-w-[64px] whitespace-nowrap">
-          <div class="text-[9px] font-black ${t.kind === '稽古' ? 'text-ai' : 'text-midori'}">${t.kind}</div>
-          <div class="text-[11px] font-black text-slate-700">${formatSlashMonthDayWeek(t.date)}</div>
+        <th class="px-2 py-2 text-center border-l border-suna-dark min-w-[68px] whitespace-nowrap">
+          <div class="text-[9px] font-black ${t.type === 'practice' ? 'text-ai' : 'text-midori'}">${t.kind}</div>
+          <div class="text-[11px] font-black text-slate-800">${formatSlashMonthDayWeek(t.date)}</div>
         </th>
       `).join('');
 
@@ -2966,24 +2965,34 @@
         });
         const eRate = eventTargets.length > 0 ? Math.round((ePresent / eventTargets.length) * 100) : 0;
 
+        const editable = canEditMemberRecord(m.id);
         const cells = targets.map((t) => {
           const st = (appData.attendance[t.key] || {})[m.id] || 'unanswered';
-          const cfg = getAttendanceBadgeConfig(st);
-          const textColor = st === 'present' ? 'text-midori font-black' : st === 'late' ? 'text-amber-600 font-black' : st === 'absent' ? 'text-aka font-black' : 'text-slate-400';
-          return `<td class="px-2 py-2 text-center border-l border-suna-dark text-xs ${textColor}">${cfg.symbol}</td>`;
+          const badge = getAttendanceBadgeConfig(st);
+          return `
+            <td class="px-1.5 py-1.5 text-center border-l border-suna-dark">
+              <button type="button" onclick="cycleMatrixAttendance('${t.key}', '${m.id}')"
+                class="w-7 h-7 rounded-lg border text-xs font-black transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-85' : 'opacity-70 cursor-not-allowed'}"
+                title="${escapeHtml(m.name)} / ${formatSlashMonthDayWeek(t.date)} ${escapeHtml(t.title)}: ${badge.label}">
+                ${badge.symbol}
+              </button>
+            </td>
+          `;
         }).join('');
 
         return `
-          <tr class="border-t border-suna-dark hover:bg-suna/40">
-            <td class="px-3 py-2 font-black text-xs text-slate-800 whitespace-nowrap sticky left-0 bg-white z-10">
-              ${escapeHtml(m.name)}
-              <span class="text-[10px] font-bold text-slate-400 ml-1">${escapeHtml(m.grade || m.category)}</span>
+          <tr class="border-t border-suna-dark hover:bg-suna/30">
+            <td class="px-2.5 py-2 text-xs font-black text-slate-800 whitespace-nowrap sticky left-0 bg-white z-10 border-r border-suna-dark">
+              <div class="flex items-center space-x-1.5">
+                <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${getCategoryStyle(m.category).badge}">${escapeHtml(m.category)}</span>
+                <span>${escapeHtml(m.name)}</span>
+              </div>
             </td>
-            <td class="px-2.5 py-2 text-center border-l border-suna-dark text-xs font-black text-ai whitespace-nowrap bg-ai-pale/30">
-              ${pPresent}/${practiceTargets.length}回 (${pRate}%)
+            <td class="px-2 py-2 text-center text-[11px] font-black text-ai bg-ai-pale/30 border-l border-suna-dark whitespace-nowrap">
+              ${pRate}%<span class="text-[9px] font-bold text-slate-500 ml-0.5">(${pPresent}/${practiceTargets.length})</span>
             </td>
-            <td class="px-2.5 py-2 text-center border-l border-suna-dark text-xs font-black text-midori whitespace-nowrap bg-midori-light/30">
-              ${ePresent}/${eventTargets.length}回 (${eRate}%)
+            <td class="px-2 py-2 text-center text-[11px] font-black text-midori bg-midori-light/30 border-l border-suna-dark whitespace-nowrap">
+              ${eRate}%<span class="text-[9px] font-bold text-slate-500 ml-0.5">(${ePresent}/${eventTargets.length})</span>
             </td>
             ${cells}
           </tr>
@@ -2992,11 +3001,11 @@
 
       container.innerHTML = `
         <table class="w-full text-left border-collapse">
-          <thead class="bg-suna">
+          <thead class="bg-suna text-xs font-black text-slate-700">
             <tr>
-              <th class="px-3 py-2 text-xs font-black text-slate-700 whitespace-nowrap sticky left-0 bg-suna z-10">氏名</th>
-              <th class="px-2.5 py-2 text-center border-l border-suna-dark text-[11px] font-black text-ai whitespace-nowrap bg-ai-pale/60">稽古 出席計/率</th>
-              <th class="px-2.5 py-2 text-center border-l border-suna-dark text-[11px] font-black text-midori whitespace-nowrap bg-midori-light/60">行事 出席計/率</th>
+              <th class="px-2.5 py-2 sticky left-0 bg-suna z-20 border-r border-suna-dark min-w-[130px]">氏名</th>
+              <th class="px-2 py-2 text-center border-l border-suna-dark bg-ai-pale/60 text-ai whitespace-nowrap">稽古出席率</th>
+              <th class="px-2 py-2 text-center border-l border-suna-dark bg-midori-light/60 text-midori whitespace-nowrap">行事出席率</th>
               ${headerCols}
             </tr>
           </thead>
@@ -3009,89 +3018,59 @@
 
     function exportAttendanceToExcel() {
       if (typeof XLSX === 'undefined') {
-        showToast('Excel出力ライブラリの読み込み中です');
+        showToast('Excel出力ライブラリを読込中です');
         return;
       }
-
       const targets = getAllAttendanceTargets();
+      if (targets.length === 0 || appData.members.length === 0) {
+        showToast('出力できるデータがありません');
+        return;
+      }
       const practiceTargets = targets.filter((t) => t.kind === '稽古');
       const eventTargets = targets.filter((t) => t.kind === '行事');
 
-      const header1 = ['氏名', '区分', '学年・役割', '稽古出席数', '稽古出席率', '行事出席数', '行事出席率', ...targets.map((t) => `[${t.kind}] ${formatSlashMonthDayWeek(t.date)} ${t.title}`)];
-      const sheet1Rows = [header1];
+      const header = [
+        '氏名',
+        '区分',
+        '性別',
+        '学年・役割',
+        '稽古出席率(%)',
+        '行事出席率(%)',
+        ...targets.map((t) => `[${t.kind}] ${formatSlashMonthDayWeek(t.date)} ${t.title}`)
+      ];
 
-      appData.members.forEach((m) => {
+      const dataRows = appData.members.map((m) => {
         let pPresent = 0;
         practiceTargets.forEach((t) => {
           const st = (appData.attendance[t.key] || {})[m.id];
           if (st === 'present' || st === 'late') pPresent++;
         });
-        const pRate = practiceTargets.length > 0 ? `${Math.round((pPresent / practiceTargets.length) * 100)}%` : '0%';
+        const pRate = practiceTargets.length > 0 ? Math.round((pPresent / practiceTargets.length) * 100) : 0;
 
         let ePresent = 0;
         eventTargets.forEach((t) => {
           const st = (appData.attendance[t.key] || {})[m.id];
           if (st === 'present' || st === 'late') ePresent++;
         });
-        const eRate = eventTargets.length > 0 ? `${Math.round((ePresent / eventTargets.length) * 100)}%` : '0%';
+        const eRate = eventTargets.length > 0 ? Math.round((ePresent / eventTargets.length) * 100) : 0;
 
         const statuses = targets.map((t) => {
           const st = (appData.attendance[t.key] || {})[m.id] || 'unanswered';
           return getAttendanceBadgeConfig(st).symbol;
         });
 
-        sheet1Rows.push([m.name, m.category, m.grade || '', `${pPresent}/${practiceTargets.length}`, pRate, `${ePresent}/${eventTargets.length}`, eRate, ...statuses]);
-      });
-
-      const header2 = ['氏名', '区分', '性別', '学年・役割', '身長(cm)', '体重(kg)', ...appData.tournaments.map((t) => `${t.name}(${formatSlashMonthDayWeek(t.date)})`)];
-      const sheet2Rows = [header2];
-      appData.members.forEach((m) => {
-        const entryCols = appData.tournaments.map((t) => {
-          const st = (t.entries || {})[m.id] || 'unanswered';
-          return getTournamentEntryBadge(st).label;
-        });
-        sheet2Rows.push([m.name, m.category, m.gender || '男子', m.grade || '', m.height || '', m.weight || '', ...entryCols]);
+        return [m.name, m.category || '', m.gender || '男子', m.grade || '', pRate, eRate, ...statuses];
       });
 
       const wb = XLSX.utils.book_new();
-      const ws1 = XLSX.utils.aoa_to_sheet(sheet1Rows);
-      const ws2 = XLSX.utils.aoa_to_sheet(sheet2Rows);
-      XLSX.utils.book_append_sheet(wb, ws1, '稽古・行事出欠一覧');
-      XLSX.utils.book_append_sheet(wb, ws2, '名簿・大会出場希望');
-      XLSX.writeFile(wb, `滑川相撲クラブ_出欠・名簿_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      const ws = XLSX.utils.aoa_to_sheet([header, ...dataRows]);
+      XLSX.utils.book_append_sheet(wb, ws, '出欠一覧');
+      XLSX.writeFile(wb, `滑川相撲クラブ_出欠一覧_${formatDateStr(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate())}.xlsx`);
       showToast('Excelファイルを出力しました');
     }
 
-    // ==================== 6. 大会管理・出場希望・団体戦オーダー・結果 ====================
+    // ==================== 6. 大会管理・出場希望・団体戦オーダー ====================
     const ENTRY_STATUS_ORDER = ['wish', 'maybe', 'decline', 'unanswered'];
-
-    function getTournamentEntryBadge(status) {
-      switch (status) {
-        case 'wish':
-          return { label: '○ 出場希望', cls: 'bg-midori text-white border-midori' };
-        case 'maybe':
-          return { label: '△ 検討中', cls: 'bg-amber-500 text-white border-amber-500' };
-        case 'decline':
-          return { label: '× 不参加', cls: 'bg-aka text-white border-aka' };
-        default:
-          return { label: '－ 未回答', cls: 'bg-slate-100 text-slate-600 border-slate-300' };
-      }
-    }
-
-    async function cycleTournamentEntry(tournamentId, memberId) {
-      if (!canEditMemberRecord(memberId)) {
-        showToast('右上の操作者（自分）を選択すると回答できます');
-        return;
-      }
-      const t = appData.tournaments.find((item) => item.id === tournamentId);
-      if (!t) return;
-      if (!t.entries) t.entries = {};
-      const current = t.entries[memberId] || 'unanswered';
-      const next = ENTRY_STATUS_ORDER[(ENTRY_STATUS_ORDER.indexOf(current) + 1) % ENTRY_STATUS_ORDER.length];
-      t.entries[memberId] = next;
-      renderTournaments();
-      await saveData();
-    }
 
     function getTeamPositionLabels(teamSize) {
       return Number(teamSize) === 5
@@ -3099,91 +3078,110 @@
         : ['先鋒', '中堅', '大将'];
     }
 
+    function getEntryBadgeConfig(status) {
+      switch (status) {
+        case 'wish':
+          return { label: '出場希望', cls: 'bg-midori text-white border-midori' };
+        case 'maybe':
+          return { label: '検討中', cls: 'bg-amber-500 text-white border-amber-500' };
+        case 'decline':
+          return { label: '不参加', cls: 'bg-aka text-white border-aka' };
+        default:
+          return { label: '未回答', cls: 'bg-slate-100 text-slate-600 border-slate-300' };
+      }
+    }
+
+    async function cycleTournamentEntry(tournamentId, memberId) {
+      if (!canEditMemberRecord(memberId)) {
+        showToast('右上の操作者（自分）を選択すると入力できます');
+        return;
+      }
+      const t = appData.tournaments.find((item) => item.id === tournamentId);
+      if (!t) return;
+      if (!t.entries) t.entries = {};
+      const current = t.entries[memberId] || 'unanswered';
+      const nextIdx = (ENTRY_STATUS_ORDER.indexOf(current) + 1) % ENTRY_STATUS_ORDER.length;
+      t.entries[memberId] = ENTRY_STATUS_ORDER[nextIdx];
+      renderTournaments();
+      await saveData();
+    }
+
     function renderTournaments() {
       const container = document.getElementById('tournamentListContainer');
       if (!container) return;
 
-      if (appData.tournaments.length === 0) {
+      const sorted = [...appData.tournaments].sort((a, b) => a.date.localeCompare(b.date));
+      if (sorted.length === 0) {
         container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400 bg-white rounded-2xl border border-suna-dark">登録されている大会はありません。</div>`;
         return;
       }
 
-      const sorted = [...appData.tournaments].sort((a, b) => a.date.localeCompare(b.date));
-
       container.innerHTML = sorted.map((t) => {
         const entries = t.entries || {};
         const wishCount = appData.members.filter((m) => entries[m.id] === 'wish').length;
-        const posLabels = getTeamPositionLabels(t.teamSize || 3);
-        const lineup = Array.isArray(t.lineup) ? t.lineup : [];
         const genders = Array.isArray(t.genders) ? t.genders : ['男子', '女子'];
-        const genderBadgeHtml = genders.length === 2
-          ? `<span class="px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-black">男女出場可</span>`
-          : genders.includes('男子')
-            ? `<span class="px-2 py-0.5 rounded-md bg-sky-50 text-sky-800 border border-sky-200 text-[10px] font-black">男子のみ</span>`
-            : genders.includes('女子')
-              ? `<span class="px-2 py-0.5 rounded-md bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-black">女子のみ</span>`
-              : `<span class="px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 text-[10px] font-bold">性別未設定</span>`;
+        const genderBadgeHtml = genders.map((g) => getGenderBadgeHtml(g)).join('');
 
-        const lineupHtml = t.hasTeam ? `
-          <div class="p-3 rounded-xl bg-ai-pale/50 border border-ai/20 space-y-2">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-black text-ai"><i class="fa-solid fa-people-group mr-1"></i>団体戦オーダー（${t.teamSize || 3}人制）</span>
-              ${isCoachMode ? `<button type="button" onclick="openTournamentModal('${t.id}')" class="text-[11px] font-bold text-ai underline cursor-pointer">オーダー編成</button>` : ''}
+        let lineupHtml = '';
+        if (t.hasTeam) {
+          const positions = getTeamPositionLabels(t.teamSize || 3);
+          const lineup = Array.isArray(t.lineup) ? t.lineup : [];
+          const posCards = positions.map((pos, idx) => {
+            const m = appData.members.find((mem) => mem.id === lineup[idx]);
+            return `
+              <div class="p-2 rounded-xl bg-white border border-ai/20 text-center">
+                <div class="text-[10px] font-black text-ai">${pos}</div>
+                <div class="text-xs font-black text-slate-800 truncate mt-0.5">${m ? escapeHtml(m.name) : '<span class="text-slate-300">未定</span>'}</div>
+              </div>
+            `;
+          }).join('');
+          lineupHtml = `
+            <div class="p-3 rounded-xl bg-ai-pale/40 border border-ai/15 space-y-2">
+              <div class="text-xs font-black text-ai flex items-center space-x-1.5">
+                <i class="fa-solid fa-people-group"></i>
+                <span>団体戦オーダー（${Number(t.teamSize) === 5 ? '5人制' : '3人制'}）</span>
+              </div>
+              <div class="grid ${Number(t.teamSize) === 5 ? 'grid-cols-2 sm:grid-cols-5' : 'grid-cols-3'} gap-1.5">
+                ${posCards}
+              </div>
             </div>
-            <div class="grid grid-cols-3 ${Number(t.teamSize) === 5 ? 'sm:grid-cols-5' : ''} gap-1.5">
-              ${posLabels.map((pos, idx) => {
-                const mid = lineup[idx] || '';
-                const m = appData.members.find((x) => x.id === mid);
-                return `
-                  <div class="p-2 rounded-lg bg-white border border-suna-dark text-center">
-                    <div class="text-[10px] font-black text-ai">${pos}</div>
-                    <div class="text-xs font-black text-slate-800 truncate mt-0.5">${m ? escapeHtml(m.name) : '<span class="text-slate-400 font-normal">未定</span>'}</div>
-                    ${m && m.grade ? `<div class="text-[10px] text-slate-500">${escapeHtml(m.grade)}</div>` : ''}
-                  </div>
-                `;
-              }).join('')}
-            </div>
-          </div>
-        ` : '';
+          `;
+        }
 
         const indResults = t.individualResults || {};
-        const hasAnyResult = (t.teamResult && t.teamResult.trim() !== '') || Object.values(indResults).some((v) => v && v.trim() !== '');
-
-        const resultsHtml = hasAnyResult ? `
-          <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-2">
-            <div class="text-xs font-black text-amber-900"><i class="fa-solid fa-medal text-amber-500 mr-1"></i>大会結果</div>
-            ${t.teamResult ? `<div class="text-xs font-bold text-slate-800 bg-white px-2.5 py-1.5 rounded-lg border border-amber-200"><span class="text-ai font-black mr-1.5">[団体戦]</span>${escapeHtml(t.teamResult)}</div>` : ''}
-            <div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-              ${appData.members.map((m) => {
-                const res = indResults[m.id];
-                if (!res || !res.trim()) return '';
-                return `
-                  <div class="text-xs bg-white px-2.5 py-1.5 rounded-lg border border-amber-200 flex items-center justify-between gap-2">
-                    <span class="font-bold text-slate-700 truncate">${escapeHtml(m.name)}</span>
-                    <span class="font-black text-aka shrink-0">${escapeHtml(res)}</span>
-                  </div>
-                `;
-              }).join('')}
+        const indEntries = Object.entries(indResults).filter(([_, val]) => String(val || '').trim() !== '');
+        let resultsHtml = '';
+        if ((t.hasTeam && t.teamResult) || indEntries.length > 0) {
+          const indListHtml = indEntries.map(([mid, res]) => {
+            const m = appData.members.find((mem) => mem.id === mid);
+            if (!m) return '';
+            return `<div class="flex items-center justify-between text-xs py-1 border-b border-amber-200/60 last:border-0"><span class="font-bold text-slate-700">${escapeHtml(m.name)}</span><span class="font-black text-amber-800">${escapeHtml(res)}</span></div>`;
+          }).join('');
+          resultsHtml = `
+            <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200 space-y-1.5">
+              <div class="text-xs font-black text-amber-800 flex items-center space-x-1.5">
+                <i class="fa-solid fa-medal"></i>
+                <span>大会結果</span>
+              </div>
+              ${t.hasTeam && t.teamResult ? `<div class="text-xs font-bold text-slate-800"><span class="px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900 text-[10px] font-black mr-1.5">団体</span>${escapeHtml(t.teamResult)}</div>` : ''}
+              ${indListHtml ? `<div class="pt-1">${indListHtml}</div>` : ''}
             </div>
-          </div>
-        ` : '';
+          `;
+        }
 
         const memberRowsHtml = appData.members.map((m) => {
           const st = entries[m.id] || 'unanswered';
-          const badge = getTournamentEntryBadge(st);
-          const catStyle = getCategoryStyle(m.category);
+          const badge = getEntryBadgeConfig(st);
           const editable = canEditMemberRecord(m.id);
-
           return `
-            <div class="px-2.5 py-1.5 rounded-xl border border-suna-dark bg-white flex items-center justify-between gap-2">
+            <div class="px-2.5 py-1.5 rounded-xl border border-suna-dark bg-suna/20 flex items-center justify-between gap-2">
               <div class="flex items-center space-x-2 min-w-0">
-                ${renderMemberAvatar(m, 'w-7 h-7 rounded-full text-[11px]')}
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 ${catStyle.badge}">${escapeHtml(m.category)}</span>
+                ${renderMemberAvatar(m, 'w-6 h-6 rounded-full text-[10px]')}
                 <span class="text-xs font-black text-slate-800 truncate">${escapeHtml(m.name)}</span>
-                ${m.grade ? `<span class="text-[11px] font-bold text-slate-500 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
+                ${m.grade ? `<span class="text-[10px] font-bold text-slate-500 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
               </div>
               <button type="button" onclick="cycleTournamentEntry('${t.id}', '${m.id}')"
-                class="px-2.5 py-1 rounded-lg border text-[11px] font-black min-w-[96px] text-center transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-90' : 'opacity-65 cursor-not-allowed'}">
+                class="px-2.5 py-1 rounded-lg border text-[11px] font-black min-w-[78px] text-center transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-90' : 'opacity-65 cursor-not-allowed'}">
                 ${badge.label}
               </button>
             </div>
@@ -4739,6 +4737,7 @@
       handleSaveBulkPractices,
       handleAttendanceTargetChange,
       cycleMemberAttendance,
+      cycleMatrixAttendance,
       markAllAttendance,
       exportAttendanceToExcel,
       cycleTournamentEntry,
