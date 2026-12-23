@@ -2290,8 +2290,11 @@
         currentUserId = '';
         pendingUserSelectId = '';
         isCoachMode = false;
-        renderAll();
-        showToast('操作者を「未選択」にしました');
+        if (currentTab !== 'schedule') {
+          currentTab = 'schedule';
+        }
+        switchTab('schedule');
+        showToast('操作者を「未選択」にしました（日程のみ閲覧できます）');
         return;
       }
 
@@ -2490,25 +2493,45 @@
         }
       }
 
-      if (isCoachMode && canUseCoach) {
-        if (btn) {
-          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black border transition flex items-center space-x-1.5 cursor-pointer bg-amber-400 border-amber-300 text-ai-dark shadow-xs';
+      if (icon && label) {
+        if (isCoachMode) {
+          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black border transition flex items-center space-x-1.5 cursor-pointer bg-amber-400 border-amber-300 text-ai-dark hover:bg-amber-300';
+          icon.className = 'fa-solid fa-lock-open';
+          label.textContent = '指導者ON';
+        } else {
+          btn.className = `${canUseCoach ? '' : 'hidden '}px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black border transition flex items-center space-x-1.5 cursor-pointer bg-white/15 border-white/25 text-white hover:bg-white/25`;
+          icon.className = 'fa-solid fa-lock';
+          label.textContent = '指導者OFF';
         }
-        if (icon) icon.className = 'fa-solid fa-unlock-keyhole';
-        if (label) label.textContent = '指導者ON';
-        coachEls.forEach((el) => el.classList.remove('hidden'));
-      } else {
-        if (btn) {
-          btn.className = 'px-2.5 sm:px-3 py-1.5 rounded-xl text-xs font-black border transition flex items-center space-x-1.5 cursor-pointer bg-white/15 border-white/25 text-white hover:bg-white/25';
-        }
-        if (icon) icon.className = 'fa-solid fa-lock';
-        if (label) label.textContent = '指導者OFF';
-        coachEls.forEach((el) => el.classList.add('hidden'));
       }
+
+      coachEls.forEach((el) => {
+        if (isCoachMode) el.classList.remove('hidden');
+        else el.classList.add('hidden');
+      });
       updateLogoEditPermissionUI();
     }
 
+    function updateTabLockUI() {
+      const hasUser = Boolean(currentUserId);
+      ['attendance', 'tournaments', 'members'].forEach((t) => {
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (!btn) return;
+        if (!hasUser) {
+          btn.classList.add('opacity-50');
+          btn.title = '右上のプルダウンから名前を選択すると閲覧できます';
+        } else {
+          btn.classList.remove('opacity-50');
+          btn.title = '';
+        }
+      });
+    }
+
     function switchTab(tabName) {
+      if (tabName !== 'schedule' && !currentUserId) {
+        showToast('右上のプルダウンから名前を選択してください');
+        tabName = 'schedule';
+      }
       currentTab = tabName;
       ['schedule', 'attendance', 'tournaments', 'members'].forEach((t) => {
         const sec = document.getElementById(`section-${t}`);
@@ -2522,6 +2545,7 @@
           btn.className = 'tab-btn py-2 px-1 rounded-xl text-xs sm:text-sm font-black flex items-center justify-center space-x-1.5 transition cursor-pointer text-sky-100 hover:bg-white/10';
         }
       });
+      updateTabLockUI();
       renderAll();
     }
 
@@ -2529,6 +2553,7 @@
       renderClubLogo();
       renderCurrentUserSelector();
       updateCoachModeUI();
+      updateTabLockUI();
       renderScheduleSummaries();
       renderCalendar();
       renderMonthScheduleList();
@@ -3300,8 +3325,8 @@
           <thead class="bg-suna text-xs font-black text-slate-700">
             <tr>
               <th class="px-2.5 py-2 sticky left-0 bg-suna z-20 border-r border-suna-dark min-w-[130px]">氏名</th>
-              <th class="px-2 py-2 text-center border-l border-suna-dark bg-ai-pale/60 text-ai whitespace-nowrap">稽古出席率</th>
-              <th class="px-2 py-2 text-center border-l border-suna-dark bg-midori-light/60 text-midori whitespace-nowrap">行事出席率</th>
+              <th class="px-2 py-2 text-center border-l border-suna-dark bg-ai-pale/40 text-ai whitespace-nowrap">稽古率</th>
+              <th class="px-2 py-2 text-center border-l border-suna-dark bg-midori-light/40 text-midori whitespace-nowrap">行事率</th>
               ${headerCols}
             </tr>
           </thead>
@@ -3319,54 +3344,59 @@
       }
       const targets = getAllAttendanceTargets();
       if (targets.length === 0 || appData.members.length === 0) {
-        showToast('出力できるデータがありません');
+        showToast('出力できる出欠データがありません');
         return;
       }
+
+      const sortedMembers = getSortedMembersWithIndices().map((x) => x.member);
       const practiceTargets = targets.filter((t) => t.kind === '稽古');
       const eventTargets = targets.filter((t) => t.kind === '行事');
 
       const header = [
-        '氏名',
-        '区分',
-        '性別',
-        '学年・役割',
-        '稽古出席率(%)',
-        '行事出席率(%)',
+        '氏名', '区分', '性別', '学年・役割', '稽古出席率', '行事出席率',
         ...targets.map((t) => `[${t.kind}] ${formatSlashMonthDayWeek(t.date)} ${t.title}`)
       ];
 
-      const dataRows = getSortedMembersWithIndices().map(({ member: m }) => {
+      const rows = sortedMembers.map((m) => {
         let pPresent = 0;
         practiceTargets.forEach((t) => {
           const st = (appData.attendance[t.key] || {})[m.id];
           if (st === 'present' || st === 'late') pPresent++;
         });
-        const pRate = practiceTargets.length > 0 ? Math.round((pPresent / practiceTargets.length) * 100) : 0;
+        const pRate = practiceTargets.length > 0 ? `${Math.round((pPresent / practiceTargets.length) * 100)}%` : '-';
 
         let ePresent = 0;
         eventTargets.forEach((t) => {
           const st = (appData.attendance[t.key] || {})[m.id];
           if (st === 'present' || st === 'late') ePresent++;
         });
-        const eRate = eventTargets.length > 0 ? Math.round((ePresent / eventTargets.length) * 100) : 0;
+        const eRate = eventTargets.length > 0 ? `${Math.round((ePresent / eventTargets.length) * 100)}%` : '-';
 
-        const statuses = targets.map((t) => {
+        const statusCells = targets.map((t) => {
           const st = (appData.attendance[t.key] || {})[m.id] || 'unanswered';
           return getAttendanceBadgeConfig(st).symbol;
         });
 
-        return [m.name, m.category || '', m.gender || '男子', getDisplayGrade(m), pRate, eRate, ...statuses];
+        return [
+          m.name,
+          m.category || '',
+          m.gender || '男子',
+          getDisplayGrade(m),
+          pRate,
+          eRate,
+          ...statusCells
+        ];
       });
 
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet([header, ...dataRows]);
+      const ws = XLSX.utils.aoa_to_sheet([header, ...rows]);
       XLSX.utils.book_append_sheet(wb, ws, '出欠一覧');
       XLSX.writeFile(wb, `滑川相撲クラブ_出欠一覧_${formatDateStr(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate())}.xlsx`);
-      showToast('Excelファイルを出力しました');
+      showToast('出欠一覧をExcelファイルで出力しました');
     }
 
-    // ==================== 6. 大会管理・出場希望・団体戦オーダー ====================
-    const ENTRY_STATUS_ORDER = ['wish', 'maybe', 'decline', 'unanswered'];
+    // ==================== 6. 大会管理・出場希望一覧・オーダー・結果 ====================
+    const TOURNAMENT_ENTRY_ORDER = ['wish', 'maybe', 'decline', 'unanswered'];
 
     function getTeamPositionLabels(teamSize) {
       return Number(teamSize) === 5
@@ -3374,7 +3404,7 @@
         : ['先鋒', '中堅', '大将'];
     }
 
-    function getEntryBadgeConfig(status) {
+    function getTournamentEntryBadgeConfig(status) {
       switch (status) {
         case 'wish':
           return { short: '希', label: '出場希望', cls: 'bg-midori text-white border-midori' };
@@ -3389,15 +3419,15 @@
 
     async function cycleTournamentEntry(tournamentId, memberId) {
       if (!canEditMemberRecord(memberId)) {
-        showToast('右上の操作者（自分）を選択すると入力できます');
+        showToast('右上の操作者（自分）を選択すると回答できます');
         return;
       }
       const t = appData.tournaments.find((item) => item.id === tournamentId);
       if (!t) return;
       if (!t.entries) t.entries = {};
       const current = t.entries[memberId] || 'unanswered';
-      const nextIdx = (ENTRY_STATUS_ORDER.indexOf(current) + 1) % ENTRY_STATUS_ORDER.length;
-      t.entries[memberId] = ENTRY_STATUS_ORDER[nextIdx];
+      const nextIdx = (TOURNAMENT_ENTRY_ORDER.indexOf(current) + 1) % TOURNAMENT_ENTRY_ORDER.length;
+      t.entries[memberId] = TOURNAMENT_ENTRY_ORDER[nextIdx];
       renderTournaments();
       await saveData();
     }
@@ -3406,28 +3436,30 @@
       const container = document.getElementById('tournamentEntryMatrixContainer');
       if (!container) return;
 
-      const sorted = [...appData.tournaments].sort((a, b) => a.date.localeCompare(b.date));
-      if (sorted.length === 0 || appData.members.length === 0) {
-        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">表示できる大会・名簿データがありません。</div>`;
+      const sortedTournaments = [...appData.tournaments].sort((a, b) => a.date.localeCompare(b.date));
+      const sortedMembers = getSortedMembersWithIndices().map((x) => x.member);
+
+      if (sortedTournaments.length === 0 || sortedMembers.length === 0) {
+        container.innerHTML = `<div class="p-4 text-center text-xs text-slate-400">表示できる大会データがありません。</div>`;
         return;
       }
 
-      const headerCols = sorted.map((t) => `
-        <th class="px-2 py-2 text-center border-l border-suna-dark min-w-[92px] max-w-[140px]">
-          <div class="text-[10px] font-black text-aka whitespace-nowrap">${formatSlashMonthDayWeek(t.date)}</div>
-          <div class="text-[10px] font-bold text-slate-800 truncate" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</div>
+      const headerCols = sortedTournaments.map((t) => `
+        <th class="px-2 py-2 text-center border-l border-suna-dark min-w-[90px] max-w-[130px]">
+          <div class="text-[9px] font-black text-aka">${formatSlashMonthDayWeek(t.date)}</div>
+          <div class="text-[11px] font-black text-slate-800 truncate" title="${escapeHtml(t.name)}">${escapeHtml(t.name)}</div>
         </th>
       `).join('');
 
-      const rows = getSortedMembersWithIndices().map(({ member: m }) => {
+      const rows = sortedMembers.map((m) => {
         const editable = canEditMemberRecord(m.id);
-        const cells = sorted.map((t) => {
+        const cells = sortedTournaments.map((t) => {
           const st = (t.entries || {})[m.id] || 'unanswered';
-          const badge = getEntryBadgeConfig(st);
+          const badge = getTournamentEntryBadgeConfig(st);
           return `
             <td class="px-1.5 py-1.5 text-center border-l border-suna-dark">
               <button type="button" onclick="cycleTournamentEntry('${t.id}', '${m.id}')"
-                class="w-7 h-7 rounded-lg border text-xs font-black transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-85' : 'opacity-70 cursor-not-allowed'}"
+                class="px-2 py-1 rounded-lg border text-xs font-black min-w-[36px] transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-85' : 'opacity-70 cursor-not-allowed'}"
                 title="${escapeHtml(m.name)} / ${escapeHtml(t.name)}: ${badge.label}">
                 ${badge.short}
               </button>
@@ -5338,7 +5370,7 @@
           ? `${fy}年度 大会成績報告書`
           : `${fy}年度 活動・出欠・大会成績報告書`;
 
-      // 出欠集計テーブル行
+      // 出欠集計テーブル行（氏名・区分・学年・出席(○+△)・欠席(×)・出席率）
       const attRowsHtml = sortedMembers.map((m) => {
         let pPresent = 0, pLate = 0, pAbsent = 0;
         fyPractices.forEach((p) => {
@@ -5347,29 +5379,17 @@
           else if (st === 'late') pLate++;
           else if (st === 'absent') pAbsent++;
         });
-        const pRate = fyPractices.length > 0 ? Math.round(((pPresent + pLate) / fyPractices.length) * 100) : null;
-
-        let ePresent = 0, eLate = 0, eAbsent = 0;
-        fyEvents.forEach((ev) => {
-          const st = (appData.attendance[`event:${ev.id}`] || {})[m.id] || 'unanswered';
-          if (st === 'present') ePresent++;
-          else if (st === 'late') eLate++;
-          else if (st === 'absent') eAbsent++;
-        });
-        const eRate = fyEvents.length > 0 ? Math.round(((ePresent + eLate) / fyEvents.length) * 100) : null;
+        const attendTotal = pPresent + pLate;
+        const pRate = fyPractices.length > 0 ? Math.round((attendTotal / fyPractices.length) * 100) : null;
         const displayGrade = getDisplayGrade(m);
 
         return `
           <tr class="border-b border-slate-300 text-xs">
-            <td class="px-2 py-1.5 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(m.name)}</td>
-            <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(m.category)}${displayGrade ? `・${escapeHtml(displayGrade)}` : ''}</td>
-            <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(m.school || '-')}</td>
-            <td class="px-2 py-1.5 text-center font-bold">${pPresent}</td>
-            <td class="px-2 py-1.5 text-center">${pLate}</td>
-            <td class="px-2 py-1.5 text-center">${pAbsent}</td>
-            <td class="px-2 py-1.5 text-center font-black text-ai">${pRate !== null ? `${pRate}%` : '-'}</td>
-            <td class="px-2 py-1.5 text-center font-bold">${ePresent + eLate}/${fyEvents.length}</td>
-            <td class="px-2 py-1.5 text-center font-black text-midori">${eRate !== null ? `${eRate}%` : '-'}</td>
+            <td class="px-3 py-2 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(m.name)}</td>
+            <td class="px-3 py-2 text-center whitespace-nowrap">${escapeHtml(m.category)}${displayGrade ? `・${escapeHtml(displayGrade)}` : ''}</td>
+            <td class="px-3 py-2 text-center font-bold text-midori">${attendTotal}</td>
+            <td class="px-3 py-2 text-center font-bold text-aka">${pAbsent}</td>
+            <td class="px-3 py-2 text-center font-black text-ai">${pRate !== null ? `${pRate}%` : '-'}</td>
           </tr>
         `;
       }).join('');
@@ -5448,22 +5468,19 @@
                 <table class="w-full text-left border-collapse">
                   <thead class="bg-slate-100 text-[11px] font-black text-slate-700 border-b border-slate-300">
                     <tr>
-                      <th class="px-2 py-2">氏名</th>
-                      <th class="px-2 py-2 text-center">区分・学年</th>
-                      <th class="px-2 py-2 text-center">所属校</th>
-                      <th class="px-2 py-2 text-center">稽古○</th>
-                      <th class="px-2 py-2 text-center">△</th>
-                      <th class="px-2 py-2 text-center">×</th>
-                      <th class="px-2 py-2 text-center text-ai">稽古率</th>
-                      <th class="px-2 py-2 text-center">行事参加</th>
-                      <th class="px-2 py-2 text-center text-midori">行事率</th>
+                      <th class="px-3 py-2">氏名</th>
+                      <th class="px-3 py-2 text-center">区分・学年</th>
+                      <th class="px-3 py-2 text-center text-midori">出席</th>
+                      <th class="px-3 py-2 text-center text-aka">欠席</th>
+                      <th class="px-3 py-2 text-center text-ai">出席率</th>
                     </tr>
                   </thead>
                   <tbody>
-                    ${attRowsHtml || `<tr><td colspan="9" class="p-4 text-center text-xs text-slate-400">名簿データがありません</td></tr>`}
+                    ${attRowsHtml || `<tr><td colspan="5" class="p-4 text-center text-xs text-slate-400">名簿データがありません</td></tr>`}
                   </tbody>
                 </table>
               </div>
+              <p class="text-[10px] text-slate-500">※「出席」は ○（出席）と △（遅刻・早退）を合算した回数、「欠席」は × の回数です。</p>
             </section>
           ` : ''}
 
