@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
   <title>滑川相撲クラブ 管理アプリ</title>
   <!-- PWA（スマホホーム画面追加・全画面アプリ起動）対応メタタグ -->
   <meta name="theme-color" content="#0f2d52">
@@ -55,6 +55,10 @@
       background-color: #f6f3ec;
       color: #1e293b;
       -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+    button, a, select, input, textarea {
+      touch-action: manipulation;
     }
     .no-scrollbar::-webkit-scrollbar {
       display: none;
@@ -354,14 +358,21 @@
 
       <!-- 大会結果（別枠・大会ごと） -->
       <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-amber-200 shadow-xs space-y-3">
-        <div>
-          <h3 class="text-sm sm:text-base font-black text-amber-800 flex items-center space-x-2">
-            <i class="fa-solid fa-medal text-amber-500"></i>
-            <span>大会結果（大会ごと）</span>
-          </h3>
-          <p class="text-[11px] text-slate-500 mt-0.5">
-            登録された各大会の団体戦・個人戦の結果を大会ごとに一覧で確認できます。
-          </p>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-black text-amber-800 flex items-center space-x-2">
+              <i class="fa-solid fa-medal text-amber-500"></i>
+              <span>大会結果（大会ごと）</span>
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              登録された各大会の団体戦・個人戦の結果を大会ごとに一覧で確認できます。
+            </p>
+          </div>
+          <button type="button" onclick="exportTournamentResultsToExcel()"
+            class="px-3.5 py-2 rounded-xl bg-midori text-white text-xs font-black shadow-xs hover:opacity-95 flex items-center space-x-1.5 cursor-pointer">
+            <i class="fa-solid fa-file-excel"></i>
+            <span>大会結果をExcel出力 (.xlsx)</span>
+          </button>
         </div>
         <div id="tournamentResultsSectionContainer" class="space-y-3"></div>
       </div>
@@ -1464,8 +1475,8 @@
     let selectedDayDetailDate = '';
 
     // 名簿並べ替えステート
-    let memberSortKey = 'custom';
-    let memberSortDir = 'asc'; // 'asc' | 'desc'
+    let memberSortKey = 'grade';
+    let memberSortDir = 'desc'; // 'asc' | 'desc'
     let hasUnsavedCustomOrder = false;
 
     // 稽古一括追加用ステート
@@ -3032,7 +3043,7 @@
       `;
       }).join('');
 
-      const rows = appData.members.map((m) => {
+      const rows = getSortedMembersWithIndices().map(({ member: m }) => {
         const editable = canEditMemberRecord(m.id);
 
         let pPresent = 0;
@@ -3123,7 +3134,7 @@
         ...targets.map((t) => `[${t.kind}] ${formatSlashMonthDayWeek(t.date)} ${t.title}`)
       ];
 
-      const dataRows = appData.members.map((m) => {
+      const dataRows = getSortedMembersWithIndices().map(({ member: m }) => {
         let pPresent = 0;
         practiceTargets.forEach((t) => {
           const st = (appData.attendance[t.key] || {})[m.id];
@@ -3207,7 +3218,7 @@
         </th>
       `).join('');
 
-      const rows = appData.members.map((m) => {
+      const rows = getSortedMembersWithIndices().map(({ member: m }) => {
         const editable = canEditMemberRecord(m.id);
         const cells = sorted.map((t) => {
           const st = (t.entries || {})[m.id] || 'unanswered';
@@ -3236,12 +3247,6 @@
         `;
       }).join('');
 
-      const wishSummaryCols = sorted.map((t) => {
-        const entries = t.entries || {};
-        const wishCount = appData.members.filter((m) => entries[m.id] === 'wish').length;
-        return `<td class="px-2 py-1.5 text-center text-[11px] font-black text-midori border-l border-suna-dark whitespace-nowrap">希望 ${wishCount}名</td>`;
-      }).join('');
-
       container.innerHTML = `
         <table class="w-full text-left border-collapse">
           <thead class="bg-suna text-xs font-black text-slate-700">
@@ -3253,14 +3258,66 @@
           <tbody>
             ${rows}
           </tbody>
-          <tfoot class="bg-midori-light/40 border-t border-suna-dark">
-            <tr>
-              <td class="px-2.5 py-1.5 text-[11px] font-black text-midori sticky left-0 bg-midori-light/70 z-10 border-r border-suna-dark">希望人数</td>
-              ${wishSummaryCols}
-            </tr>
-          </tfoot>
         </table>
       `;
+    }
+
+    function exportTournamentResultsToExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel出力ライブラリを読込中です');
+        return;
+      }
+      const sortedTournaments = [...appData.tournaments].sort((a, b) => a.date.localeCompare(b.date));
+      if (sortedTournaments.length === 0) {
+        showToast('出力できる大会データがありません');
+        return;
+      }
+
+      const sortedMembers = getSortedMembersWithIndices().map((x) => x.member);
+      const wb = XLSX.utils.book_new();
+
+      // シート1: 大会結果一覧（団体戦・個人戦サマリー）
+      const summaryHeader = ['開催日', '大会名', '会場', '種別', '対象・氏名', '区分', '学年・役割', '結果'];
+      const summaryRows = [];
+
+      sortedTournaments.forEach((t) => {
+        const dateLabel = formatFullDateJP(t.date);
+        if (t.hasTeam && String(t.teamResult || '').trim() !== '') {
+          summaryRows.push([dateLabel, t.name, t.location || '', '団体戦', '滑川相撲クラブ', '', '', t.teamResult]);
+        }
+        const indResults = t.individualResults || {};
+        sortedMembers.forEach((m) => {
+          const res = String(indResults[m.id] || '').trim();
+          if (res) {
+            summaryRows.push([dateLabel, t.name, t.location || '', '個人戦', m.name, m.category || '', m.grade || '', res]);
+          }
+        });
+      });
+
+      if (summaryRows.length === 0) {
+        summaryRows.push(['', '結果が登録された大会はありません', '', '', '', '', '', '']);
+      }
+
+      const wsSummary = XLSX.utils.aoa_to_sheet([summaryHeader, ...summaryRows]);
+      XLSX.utils.book_append_sheet(wb, wsSummary, '大会結果一覧');
+
+      // シート2: 大会別マトリクス（選手ごとの個人戦結果）
+      const matrixHeader = [
+        '氏名', '区分', '性別', '学年・役割',
+        ...sortedTournaments.map((t) => `${formatSlashMonthDayWeek(t.date)} ${t.name}`)
+      ];
+      const matrixRows = sortedMembers.map((m) => [
+        m.name,
+        m.category || '',
+        m.gender || '男子',
+        m.grade || '',
+        ...sortedTournaments.map((t) => (t.individualResults || {})[m.id] || '')
+      ]);
+      const wsMatrix = XLSX.utils.aoa_to_sheet([matrixHeader, ...matrixRows]);
+      XLSX.utils.book_append_sheet(wb, wsMatrix, '選手別結果一覧');
+
+      XLSX.writeFile(wb, `滑川相撲クラブ_大会結果_${formatDateStr(todayObj.getFullYear(), todayObj.getMonth(), todayObj.getDate())}.xlsx`);
+      showToast('大会結果をExcelファイルで出力しました');
     }
 
     function renderTournamentResultsSection() {
@@ -3275,7 +3332,9 @@
 
       container.innerHTML = sorted.map((t) => {
         const indResults = t.individualResults || {};
-        const indEntries = Object.entries(indResults).filter(([_, val]) => String(val || '').trim() !== '');
+        const indEntries = getSortedMembersWithIndices()
+          .map(({ member: m }) => [m.id, indResults[m.id]])
+          .filter(([_, val]) => String(val || '').trim() !== '');
         const hasAnyResult = (t.hasTeam && t.teamResult) || indEntries.length > 0;
 
         const indListHtml = indEntries.map(([mid, res]) => {
@@ -4920,6 +4979,7 @@
       markAllAttendance,
       toggleShowPastAttendance,
       exportAttendanceToExcel,
+      exportTournamentResultsToExcel,
       cycleTournamentEntry,
       openTournamentModal,
       toggleTournamentTeamSection,
