@@ -380,6 +380,58 @@
 
     <!-- ==================== 4. 名簿タブ ==================== -->
     <section id="section-members" class="hidden space-y-4">
+      <!-- クラブ員の身長・体重 成長一覧グラフ（先頭配置） -->
+      <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-suna-dark shadow-xs space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm sm:text-base font-black text-ai flex items-center space-x-2">
+              <i class="fa-solid fa-chart-line text-aka"></i>
+              <span>クラブ員 身長・体重 成長一覧グラフ</span>
+            </h3>
+            <p class="text-[11px] text-slate-500 mt-0.5">
+              計測推移を比較できます（名前をタップすると個別詳細が開きます）。
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <!-- 身長 / 体重 切替 -->
+            <div class="inline-flex rounded-xl bg-suna p-1 border border-suna-dark text-xs font-black">
+              <button type="button" id="growthMetricHeightBtn" onclick="setGrowthOverviewMetric('height')"
+                class="px-2.5 py-1 rounded-lg bg-ai text-white shadow-2xs cursor-pointer transition">
+                身長 (cm)
+              </button>
+              <button type="button" id="growthMetricWeightBtn" onclick="setGrowthOverviewMetric('weight')"
+                class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-ai cursor-pointer transition">
+                体重 (kg)
+              </button>
+            </div>
+
+            <!-- 指導者の表示/非表示切替 -->
+            <button type="button" id="toggleCoachGrowthBtn" onclick="toggleShowCoachInGrowthChart()"
+              class="px-2.5 py-1.5 rounded-xl bg-suna hover:bg-suna-dark text-slate-700 border border-suna-dark text-xs font-black flex items-center space-x-1 cursor-pointer">
+              <i id="toggleCoachGrowthIcon" class="fa-regular fa-eye"></i>
+              <span id="toggleCoachGrowthLabel">指導者を表示</span>
+            </button>
+
+            <!-- 区分フィルタ -->
+            <select id="growthCategoryFilter" onchange="renderAllMembersGrowthChart()"
+              class="px-2.5 py-1.5 rounded-xl border border-suna-dark bg-white text-xs font-black text-slate-700 focus:outline-none focus:border-ai cursor-pointer">
+              <option value="all">全員</option>
+              <option value="小学生">小学生のみ</option>
+              <option value="中学生">中学生のみ</option>
+              <option value="一般">一般のみ</option>
+              <option value="指導者">指導者のみ</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 比較折れ線グラフ -->
+        <div id="allMembersGrowthChartContainer" class="w-full overflow-x-auto border border-suna-dark rounded-xl bg-suna/25 p-2"></div>
+
+        <!-- 凡例兼クイックサマリーカード -->
+        <div id="allMembersGrowthSummaryCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
+      </div>
+
       <!-- 名簿ヘッダー＆追加ボタン（指導者のみ） -->
       <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-suna-dark shadow-xs flex flex-wrap items-center justify-between gap-2">
         <div>
@@ -494,50 +546,6 @@
 
       <!-- 名簿リスト -->
       <div id="memberListContainer" class="space-y-2"></div>
-
-      <!-- クラブ員（指導者以外）の身長・体重 成長一覧グラフ -->
-      <div class="bg-white rounded-2xl p-3.5 sm:p-5 border border-suna-dark shadow-xs space-y-3">
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h3 class="text-sm sm:text-base font-black text-ai flex items-center space-x-2">
-              <i class="fa-solid fa-chart-line text-aka"></i>
-              <span>クラブ員 身長・体重 成長一覧グラフ</span>
-            </h3>
-            <p class="text-[11px] text-slate-500 mt-0.5">
-              指導者以外のクラブ員全員の計測推移を比較できます（名前をタップすると個別詳細が開きます）。
-            </p>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-1.5">
-            <!-- 身長 / 体重 切替 -->
-            <div class="inline-flex rounded-xl bg-suna p-1 border border-suna-dark text-xs font-black">
-              <button type="button" id="growthMetricHeightBtn" onclick="setGrowthOverviewMetric('height')"
-                class="px-2.5 py-1 rounded-lg bg-ai text-white shadow-2xs cursor-pointer transition">
-                身長 (cm)
-              </button>
-              <button type="button" id="growthMetricWeightBtn" onclick="setGrowthOverviewMetric('weight')"
-                class="px-2.5 py-1 rounded-lg text-slate-600 hover:text-ai cursor-pointer transition">
-                体重 (kg)
-              </button>
-            </div>
-
-            <!-- 区分フィルタ -->
-            <select id="growthCategoryFilter" onchange="renderAllMembersGrowthChart()"
-              class="px-2.5 py-1.5 rounded-xl border border-suna-dark bg-white text-xs font-black text-slate-700 focus:outline-none focus:border-ai cursor-pointer">
-              <option value="all">全員（指導者除く）</option>
-              <option value="小学生">小学生のみ</option>
-              <option value="中学生">中学生のみ</option>
-              <option value="一般">一般のみ</option>
-            </select>
-          </div>
-        </div>
-
-        <!-- 比較折れ線グラフ -->
-        <div id="allMembersGrowthChartContainer" class="w-full overflow-x-auto border border-suna-dark rounded-xl bg-suna/25 p-2"></div>
-
-        <!-- 凡例兼クイックサマリーカード -->
-        <div id="allMembersGrowthSummaryCards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
-      </div>
     </section>
   </main>
 
@@ -1489,6 +1497,7 @@
 
     // クラブ員成長一覧グラフ用ステート
     let growthOverviewMetric = 'height';
+    let showCoachInGrowthChart = false;
 
     // 出欠一覧：過日（過去の日付）の表示切替
     let showPastAttendance = false;
@@ -2076,7 +2085,7 @@
       }
 
       const unselectedOption = `<option value="" class="text-slate-900" ${currentUserId === '' ? 'selected' : ''}>未選択</option>`;
-      const memberOptions = appData.members.map((m) => {
+      const memberOptions = getSortedMembersWithIndices().map(({ member: m }) => {
         const rolePart = m.grade ? ` (${m.grade})` : ` (${m.category})`;
         return `<option value="${m.id}" class="text-slate-900" ${m.id === currentUserId ? 'selected' : ''}>${escapeHtml(m.name + rolePart)}</option>`;
       }).join('');
@@ -3978,6 +3987,10 @@
         appData.members.push(created);
       }
 
+      // 追加・更新後も常に学年・役割順（標準）で表示
+      memberSortKey = 'grade';
+      memberSortDir = 'desc';
+
       await saveData();
       closeModal('memberModal');
       renderAll();
@@ -4169,6 +4182,25 @@
       renderAllMembersGrowthChart();
     }
 
+    function toggleShowCoachInGrowthChart() {
+      showCoachInGrowthChart = !showCoachInGrowthChart;
+      const btn = document.getElementById('toggleCoachGrowthBtn');
+      const icon = document.getElementById('toggleCoachGrowthIcon');
+      const label = document.getElementById('toggleCoachGrowthLabel');
+      if (btn && icon && label) {
+        if (showCoachInGrowthChart) {
+          btn.className = 'px-2.5 py-1.5 rounded-xl bg-rose-600 text-white border border-rose-600 text-xs font-black flex items-center space-x-1 cursor-pointer';
+          icon.className = 'fa-regular fa-eye-slash';
+          label.textContent = '指導者を非表示';
+        } else {
+          btn.className = 'px-2.5 py-1.5 rounded-xl bg-suna hover:bg-suna-dark text-slate-700 border border-suna-dark text-xs font-black flex items-center space-x-1 cursor-pointer';
+          icon.className = 'fa-regular fa-eye';
+          label.textContent = '指導者を表示';
+        }
+      }
+      renderAllMembersGrowthChart();
+    }
+
     function renderAllMembersGrowthChart() {
       const chartContainer = document.getElementById('allMembersGrowthChartContainer');
       const cardsContainer = document.getElementById('allMembersGrowthSummaryCards');
@@ -4177,11 +4209,14 @@
       const filterEl = document.getElementById('growthCategoryFilter');
       const selectedCat = filterEl ? filterEl.value : 'all';
 
-      const targetMembers = appData.members.filter((m) => {
-        if (isCoachMember(m)) return false;
-        if (selectedCat !== 'all' && m.category !== selectedCat) return false;
-        return true;
-      });
+      const targetMembers = getSortedMembersWithIndices()
+        .map((x) => x.member)
+        .filter((m) => {
+          if (selectedCat === '指導者') return isCoachMember(m);
+          if (!showCoachInGrowthChart && isCoachMember(m)) return false;
+          if (selectedCat !== 'all' && m.category !== selectedCat) return false;
+          return true;
+        });
 
       if (targetMembers.length === 0) {
         chartContainer.innerHTML = `<div class="py-8 text-center text-xs text-slate-400">表示対象のクラブ員がいません。</div>`;
@@ -4938,6 +4973,10 @@
         }
       });
 
+      // 一括取込後も学年・役割順（標準）で表示
+      memberSortKey = 'grade';
+      memberSortDir = 'desc';
+
       await saveData();
       document.getElementById('memberPasteTextarea').value = '';
       closeModal('memberImportModal');
@@ -4998,6 +5037,7 @@
       handleMemberPasswordSubmit,
       deleteMember,
       setGrowthOverviewMetric,
+      toggleShowCoachInGrowthChart,
       renderAllMembersGrowthChart,
       openBodyRecordModal,
       resetBodyRecordForm,
