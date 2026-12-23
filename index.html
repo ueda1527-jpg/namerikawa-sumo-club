@@ -67,6 +67,60 @@
       -ms-overflow-style: none;
       scrollbar-width: none;
     }
+
+    /* 総会資料PDF印刷用スタイル（複数ページ分割対応） */
+    @media print {
+      body {
+        background: #ffffff !important;
+        padding: 0 !important;
+        margin: 0 !important;
+      }
+      header, main, #toastNotification, .no-print {
+        display: none !important;
+      }
+      #generalMeetingPdfModal {
+        position: static !important;
+        display: block !important;
+        background: #ffffff !important;
+        overflow: visible !important;
+      }
+      #generalMeetingPdfModal > div {
+        display: block !important;
+        padding: 0 !important;
+        min-height: auto !important;
+      }
+      #generalMeetingPdfModal .pdf-dialog-shell {
+        max-width: 100% !important;
+        box-shadow: none !important;
+        border: none !important;
+        border-radius: 0 !important;
+      }
+      #pdfPrintArea {
+        padding: 0 !important;
+        margin: 0 !important;
+        max-height: none !important;
+        overflow: visible !important;
+      }
+      .pdf-page-break {
+        page-break-before: always;
+        break-before: page;
+      }
+      .pdf-card {
+        break-inside: avoid;
+        page-break-inside: avoid;
+      }
+      table {
+        page-break-inside: auto;
+      }
+      tr {
+        page-break-inside: avoid;
+        break-inside: avoid;
+        page-break-after: auto;
+      }
+      thead {
+        display: table-header-group;
+      }
+    }
   </style>
 </head>
 <body class="min-h-screen flex flex-col font-sans pb-16">
@@ -211,6 +265,16 @@
             <i class="fa-solid fa-key text-amber-600"></i>
             <span>PW変更</span>
           </button>
+          <button type="button" onclick="openGeneralMeetingPdfModal('attendance')"
+            class="px-3 py-2 rounded-xl bg-ai hover:bg-ai-light text-white text-xs font-bold shadow-xs flex items-center space-x-1.5 cursor-pointer" title="年度内の出欠集計をPDF出力">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>出欠PDF</span>
+          </button>
+          <button type="button" onclick="openGeneralMeetingPdfModal('tournaments')"
+            class="px-3 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-xs flex items-center space-x-1.5 cursor-pointer" title="年度内の大会成績をPDF出力">
+            <i class="fa-solid fa-file-pdf"></i>
+            <span>大会成績PDF</span>
+          </button>
         </div>
       </div>
 
@@ -305,6 +369,11 @@
               <i class="fa-solid fa-file-excel"></i>
               <span>Excelで出力 (.xlsx)</span>
             </button>
+            <button type="button" onclick="openGeneralMeetingPdfModal('attendance')"
+              class="coach-only hidden px-3.5 py-2 rounded-xl bg-ai text-white text-xs font-black shadow-xs hover:bg-ai-light flex items-center space-x-1.5 cursor-pointer">
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>出欠PDF出力</span>
+            </button>
           </div>
         </div>
 
@@ -368,11 +437,18 @@
               登録された各大会の団体戦・個人戦の結果を大会ごとに一覧で確認できます。
             </p>
           </div>
-          <button type="button" onclick="exportTournamentResultsToExcel()"
-            class="px-3.5 py-2 rounded-xl bg-midori text-white text-xs font-black shadow-xs hover:opacity-95 flex items-center space-x-1.5 cursor-pointer">
-            <i class="fa-solid fa-file-excel"></i>
-            <span>大会結果をExcel出力 (.xlsx)</span>
-          </button>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="exportTournamentResultsToExcel()"
+              class="px-3.5 py-2 rounded-xl bg-midori text-white text-xs font-black shadow-xs hover:opacity-95 flex items-center space-x-1.5 cursor-pointer">
+              <i class="fa-solid fa-file-excel"></i>
+              <span>大会結果をExcel出力 (.xlsx)</span>
+            </button>
+            <button type="button" onclick="openGeneralMeetingPdfModal('tournaments')"
+              class="coach-only hidden px-3.5 py-2 rounded-xl bg-rose-600 text-white text-xs font-black shadow-xs hover:bg-rose-700 flex items-center space-x-1.5 cursor-pointer">
+              <i class="fa-solid fa-file-pdf"></i>
+              <span>大会成績PDF出力</span>
+            </button>
+          </div>
         </div>
         <div id="tournamentResultsSectionContainer" class="space-y-3"></div>
       </div>
@@ -440,7 +516,7 @@
             <span>クラブ員・指導者名簿</span>
           </h2>
           <p class="text-[11px] text-slate-500 mt-0.5">
-            体格ボタンをタップすると<strong>身長・体重の推移グラフと記録</strong>を確認できます（本人・指導者のみ入力・変更可）。
+            体格ボタンをタップすると<strong>身長・体重の推移グラフと記録</strong>を確認できます（小中学生の学年は生年月日から自動計算されます）。
           </p>
         </div>
         <button type="button" onclick="openMemberModal()"
@@ -920,7 +996,7 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label for="memberCategory" class="block text-xs font-bold text-slate-600 mb-1">区分</label>
-              <select id="memberCategory"
+              <select id="memberCategory" onchange="updateMemberSchoolFieldVisibility(); autoFillGradeFromBirthDate();"
                 class="w-full px-3.5 py-2.5 rounded-xl border border-suna-dark bg-white text-sm font-bold focus:outline-none focus:border-ai">
                 <option value="小学生">小学生</option>
                 <option value="中学生">中学生</option>
@@ -938,10 +1014,27 @@
             </div>
           </div>
 
-          <div>
-            <label for="memberGrade" class="block text-xs font-bold text-slate-600 mb-1">学年・役割</label>
-            <input type="text" id="memberGrade" placeholder="例：小6 / 中2 / 監督"
-              class="w-full px-3.5 py-2.5 rounded-xl border border-suna-dark text-sm focus:outline-none focus:border-ai">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="memberBirthDate" class="block text-xs font-bold text-slate-600 mb-1">生年月日（全員）</label>
+              <input type="date" id="memberBirthDate" onchange="autoFillGradeFromBirthDate()"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-suna-dark text-sm font-bold focus:outline-none focus:border-ai">
+            </div>
+            <div>
+              <label for="memberGrade" class="block text-xs font-bold text-slate-600 mb-1">学年・役割 <span class="text-[10px] font-normal text-ai">（小中学生は生年月日から自動）</span></label>
+              <input type="text" id="memberGrade" placeholder="例：小6 / 中2 / 監督"
+                class="w-full px-3.5 py-2.5 rounded-xl border border-suna-dark text-sm focus:outline-none focus:border-ai">
+            </div>
+          </div>
+
+          <div id="memberSchoolFieldWrapper">
+            <label for="memberSchool" class="block text-xs font-bold text-slate-600 mb-1">
+              所属小学校・中学校 <span class="text-[10px] font-normal text-slate-400">（滑川市を先頭・富山県内市町村 東→西順）</span>
+            </label>
+            <select id="memberSchool"
+              class="w-full px-3.5 py-2.5 rounded-xl border border-suna-dark bg-white text-sm font-bold focus:outline-none focus:border-ai">
+              <option value="">-- 未選択 --</option>
+            </select>
           </div>
 
           <div class="grid grid-cols-3 gap-2">
@@ -1456,6 +1549,57 @@
     </div>
   </div>
 
+  <!-- ==================== モーダル12: 総会資料PDFプレビュー＆出力（指導者のみ） ==================== -->
+  <div id="generalMeetingPdfModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="min-h-full flex items-center justify-center p-2 sm:p-5">
+      <div class="pdf-dialog-shell bg-white rounded-2xl max-w-4xl w-full shadow-2xl border border-suna-dark overflow-hidden my-auto">
+        <!-- 操作バー（印刷時は非表示） -->
+        <div class="no-print p-3.5 sm:p-4 bg-gradient-to-r from-ai-dark via-ai to-ai-light text-white flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-file-pdf text-rose-300 text-lg"></i>
+            <h3 class="text-sm sm:text-base font-black">総会資料 PDF出力プレビュー</h3>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="inline-flex rounded-lg bg-white/15 p-0.5 text-xs font-black">
+              <button type="button" id="pdfScopeBtn-attendance" onclick="setPdfScope('attendance')"
+                class="px-2.5 py-1 rounded-md transition cursor-pointer bg-white text-ai">
+                出欠のみ
+              </button>
+              <button type="button" id="pdfScopeBtn-tournaments" onclick="setPdfScope('tournaments')"
+                class="px-2.5 py-1 rounded-md transition cursor-pointer text-white hover:bg-white/15">
+                大会成績のみ
+              </button>
+              <button type="button" id="pdfScopeBtn-both" onclick="setPdfScope('both')"
+                class="px-2.5 py-1 rounded-md transition cursor-pointer text-white hover:bg-white/15">
+                両方
+              </button>
+            </div>
+            <label for="pdfFiscalYearSelect" class="text-xs font-bold text-sky-100 sr-only">対象年度</label>
+            <select id="pdfFiscalYearSelect" onchange="renderGeneralMeetingPdfContent()"
+              class="px-2.5 py-1.5 rounded-lg bg-white text-ai text-xs font-black focus:outline-none cursor-pointer">
+            </select>
+            <button type="button" onclick="triggerGeneralMeetingPdfPrint()"
+              class="px-3.5 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-black shadow flex items-center space-x-1.5 cursor-pointer">
+              <i class="fa-solid fa-print"></i>
+              <span>PDF保存 / 印刷</span>
+            </button>
+            <button type="button" onclick="closeModal('generalMeetingPdfModal')"
+              class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer" aria-label="閉じる">
+              <i class="fa-solid fa-xmark"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="no-print px-4 py-2 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-900">
+          <i class="fa-solid fa-circle-info mr-1"></i>「出欠のみ」「大会成績のみ」を切り替えて別々にPDF保存できます。内容が長い場合は自動で複数ページに分かれます。
+        </div>
+
+        <!-- 印刷対象エリア -->
+        <div id="pdfPrintArea" class="p-4 sm:p-8 bg-white text-slate-800 space-y-6 max-h-[75vh] overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== トースト通知 ==================== -->
   <div id="toastNotification"
     class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900/90 text-white text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 flex items-center space-x-2">
@@ -1502,6 +1646,9 @@
     // 出欠一覧：過日（過去の日付）の表示切替
     let showPastAttendance = false;
 
+    // 総会資料PDF出力対象（'attendance' | 'tournaments' | 'both'）
+    let currentPdfScope = 'attendance';
+
     // PWA インストールプロンプト保持用
     let deferredPwaPrompt = null;
 
@@ -1519,7 +1666,7 @@
         clubLogo: '',
         members: [
           {
-            id: 'm1', name: '滑川 健太', category: '小学生', gender: '男子', grade: '小6', height: '152', weight: '48', photo: '',
+            id: 'm1', name: '滑川 健太', category: '小学生', gender: '男子', grade: '小6', birthDate: `${y - 12}-06-15`, height: '152', weight: '48', photo: '',
             bodyHistory: [
               { id: 'bh_m1_1', date: `${y}-04-10`, height: '148.5', weight: '45.0' },
               { id: 'bh_m1_2', date: `${y}-08-05`, height: '150.2', weight: '46.5' },
@@ -1527,28 +1674,28 @@
             ]
           },
           {
-            id: 'm2', name: '富山 大地', category: '小学生', gender: '男子', grade: '小5', height: '144', weight: '41', photo: '',
+            id: 'm2', name: '富山 大地', category: '小学生', gender: '男子', grade: '小5', birthDate: `${y - 11}-08-20`, height: '144', weight: '41', photo: '',
             bodyHistory: [
               { id: 'bh_m2_1', date: `${y}-04-10`, height: '141.0', weight: '38.5' },
               { id: 'bh_m2_2', date: d1, height: '144', weight: '41' }
             ]
           },
           {
-            id: 'm3', name: '水橋 颯太', category: '小学生', gender: '男子', grade: '小4', height: '136', weight: '34', photo: '',
+            id: 'm3', name: '水橋 颯太', category: '小学生', gender: '男子', grade: '小4', birthDate: `${y - 10}-10-05`, height: '136', weight: '34', photo: '',
             bodyHistory: [
               { id: 'bh_m3_1', date: `${y}-04-10`, height: '133.5', weight: '32.0' },
               { id: 'bh_m3_2', date: d1, height: '136', weight: '34' }
             ]
           },
           {
-            id: 'm4', name: '魚津 翔馬', category: '中学生', gender: '男子', grade: '中2', height: '168', weight: '66', photo: '',
+            id: 'm4', name: '魚津 翔馬', category: '中学生', gender: '男子', grade: '中2', birthDate: `${y - 14}-05-12`, height: '168', weight: '66', photo: '',
             bodyHistory: [
               { id: 'bh_m4_1', date: `${y}-04-10`, height: '165.0', weight: '62.5' },
               { id: 'bh_m4_2', date: d1, height: '168', weight: '66' }
             ]
           },
           {
-            id: 'm5', name: '立山 陽向', category: '中学生', gender: '女子', grade: '中1', height: '160', weight: '55', photo: '',
+            id: 'm5', name: '立山 陽向', category: '中学生', gender: '女子', grade: '中1', birthDate: `${y - 13}-09-28`, height: '160', weight: '55', photo: '',
             bodyHistory: [
               { id: 'bh_m5_1', date: `${y}-04-10`, height: '157.0', weight: '52.0' },
               { id: 'bh_m5_2', date: d1, height: '160', weight: '55' }
@@ -1820,7 +1967,49 @@
       closeModal('pwaInstallModal');
     }
 
-    // ==================== 2. 共通ユーティリティ ====================
+    // ==================== 2. 共通ユーティリティ・生年月日→学年計算 ====================
+    function calcGradeFromBirthDate(birthDateStr) {
+      if (!birthDateStr) return '';
+      const parts = String(birthDateStr).split('-').map(Number);
+      if (parts.length !== 3 || !parts[0] || !parts[1] || !parts[2]) return '';
+      const [by, bm, bd] = parts;
+
+      // 現在の年度（4月始まり）
+      const currentFy = todayObj.getMonth() >= 3 ? todayObj.getFullYear() : todayObj.getFullYear() - 1;
+      // 早生まれ（1月1日〜4月1日）は前年度扱い
+      const birthFy = (bm < 4 || (bm === 4 && bd === 1)) ? by - 1 : by;
+      const ageInFy = currentFy - birthFy; // 4/1時点の満年齢＋1（年度内に迎える年齢）
+
+      if (ageInFy >= 7 && ageInFy <= 12) return `小${ageInFy - 6}`;
+      if (ageInFy >= 13 && ageInFy <= 15) return `中${ageInFy - 12}`;
+      if (ageInFy === 16) return '高1';
+      if (ageInFy === 17) return '高2';
+      if (ageInFy === 18) return '高3';
+      if (ageInFy >= 4 && ageInFy <= 6) return '未就学';
+      return '';
+    }
+
+    function getDisplayGrade(member) {
+      if (!member) return '';
+      if ((member.category === '小学生' || member.category === '中学生') && member.birthDate) {
+        const autoGrade = calcGradeFromBirthDate(member.birthDate);
+        if (autoGrade) return autoGrade;
+      }
+      return member.grade || '';
+    }
+
+    function autoFillGradeFromBirthDate() {
+      const catEl = document.getElementById('memberCategory');
+      const birthEl = document.getElementById('memberBirthDate');
+      const gradeEl = document.getElementById('memberGrade');
+      if (!catEl || !birthEl || !gradeEl) return;
+      const cat = catEl.value;
+      if ((cat === '小学生' || cat === '中学生') && birthEl.value) {
+        const calculated = calcGradeFromBirthDate(birthEl.value);
+        if (calculated) gradeEl.value = calculated;
+      }
+    }
+
     function ensureMemberBodyHistory(member) {
       if (!member.gender) {
         member.gender = '男子';
@@ -2086,7 +2275,8 @@
 
       const unselectedOption = `<option value="" class="text-slate-900" ${currentUserId === '' ? 'selected' : ''}>未選択</option>`;
       const memberOptions = getSortedMembersWithIndices().map(({ member: m }) => {
-        const rolePart = m.grade ? ` (${m.grade})` : ` (${m.category})`;
+        const displayGrade = getDisplayGrade(m);
+        const rolePart = displayGrade ? ` (${displayGrade})` : ` (${m.category})`;
         return `<option value="${m.id}" class="text-slate-900" ${m.id === currentUserId ? 'selected' : ''}>${escapeHtml(m.name + rolePart)}</option>`;
       }).join('');
 
@@ -2112,7 +2302,8 @@
       }
 
       pendingUserSelectId = memberId;
-      const rolePart = targetMember.grade ? ` (${targetMember.grade})` : ` (${targetMember.category})`;
+      const displayGrade = getDisplayGrade(targetMember);
+      const rolePart = displayGrade ? ` (${displayGrade})` : ` (${targetMember.category})`;
       const labelEl = document.getElementById('userAuthTargetLabel');
       const inputEl = document.getElementById('userPasswordInput');
       const errEl = document.getElementById('userAuthErrorMsg');
@@ -2949,13 +3140,14 @@
         const badge = getAttendanceBadgeConfig(st);
         const editable = canEditMemberRecord(m.id);
         const catStyle = getCategoryStyle(m.category);
+        const displayGrade = getDisplayGrade(m);
         return `
           <div class="px-3 py-2 rounded-xl border ${catStyle.cardBg} flex items-center justify-between gap-2">
             <div class="flex items-center space-x-2 min-w-0">
               ${renderMemberAvatar(m, 'w-7 h-7 rounded-full text-[11px]')}
               <span class="px-1.5 py-0.5 rounded text-[9px] font-black shrink-0 ${catStyle.badge}">${escapeHtml(m.category)}</span>
               <span class="text-xs sm:text-sm font-black text-slate-800 truncate">${escapeHtml(m.name)}</span>
-              ${m.grade ? `<span class="text-[11px] font-bold text-slate-500 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
+              ${displayGrade ? `<span class="text-[11px] font-bold text-slate-500 shrink-0">${escapeHtml(displayGrade)}</span>` : ''}
             </div>
             <button type="button" onclick="cycleMemberAttendance('${m.id}')"
               class="px-3 py-1.5 rounded-xl border text-xs font-black min-w-[96px] text-center transition ${badge.cls} ${editable ? 'cursor-pointer hover:opacity-90' : 'opacity-65 cursor-not-allowed'}">
@@ -3163,7 +3355,7 @@
           return getAttendanceBadgeConfig(st).symbol;
         });
 
-        return [m.name, m.category || '', m.gender || '男子', m.grade || '', pRate, eRate, ...statuses];
+        return [m.name, m.category || '', m.gender || '男子', getDisplayGrade(m), pRate, eRate, ...statuses];
       });
 
       const wb = XLSX.utils.book_new();
@@ -3285,7 +3477,6 @@
       const sortedMembers = getSortedMembersWithIndices().map((x) => x.member);
       const wb = XLSX.utils.book_new();
 
-      // シート1: 大会結果一覧（団体戦・個人戦サマリー）
       const summaryHeader = ['開催日', '大会名', '会場', '種別', '対象・氏名', '区分', '学年・役割', '結果'];
       const summaryRows = [];
 
@@ -3298,7 +3489,7 @@
         sortedMembers.forEach((m) => {
           const res = String(indResults[m.id] || '').trim();
           if (res) {
-            summaryRows.push([dateLabel, t.name, t.location || '', '個人戦', m.name, m.category || '', m.grade || '', res]);
+            summaryRows.push([dateLabel, t.name, t.location || '', '個人戦', m.name, m.category || '', getDisplayGrade(m), res]);
           }
         });
       });
@@ -3310,7 +3501,6 @@
       const wsSummary = XLSX.utils.aoa_to_sheet([summaryHeader, ...summaryRows]);
       XLSX.utils.book_append_sheet(wb, wsSummary, '大会結果一覧');
 
-      // シート2: 大会別マトリクス（選手ごとの個人戦結果）
       const matrixHeader = [
         '氏名', '区分', '性別', '学年・役割',
         ...sortedTournaments.map((t) => `${formatSlashMonthDayWeek(t.date)} ${t.name}`)
@@ -3319,7 +3509,7 @@
         m.name,
         m.category || '',
         m.gender || '男子',
-        m.grade || '',
+        getDisplayGrade(m),
         ...sortedTournaments.map((t) => (t.individualResults || {})[m.id] || '')
       ]);
       const wsMatrix = XLSX.utils.aoa_to_sheet([matrixHeader, ...matrixRows]);
@@ -3587,7 +3777,7 @@
         const optionsHtml = sortedMembers.map((m) => {
           const st = entries[m.id] || 'unanswered';
           const tag = st === 'wish' ? '【希望】' : st === 'maybe' ? '【検討】' : st === 'decline' ? '【不参加】' : '';
-          return `<option value="${m.id}" ${m.id === selectedMid ? 'selected' : ''}>${tag}${escapeHtml(m.name)} (${escapeHtml(m.grade || m.category)})</option>`;
+          return `<option value="${m.id}" ${m.id === selectedMid ? 'selected' : ''}>${tag}${escapeHtml(m.name)} (${escapeHtml(getDisplayGrade(m) || m.category)})</option>`;
         }).join('');
 
         return `
@@ -3683,7 +3873,7 @@
     }
 
     function getGradeSortScore(member) {
-      const g = String(member.grade || '').trim();
+      const g = String(getDisplayGrade(member) || '').trim();
       const catRank = getCategorySortRank(member.category);
       const numMatch = g.match(/(\d+)/);
       const num = numMatch ? parseInt(numMatch[1], 10) : 0;
@@ -3763,7 +3953,7 @@
       }
       memberSortKey = key || 'custom';
       if (memberSortKey === 'grade') {
-        memberSortDir = 'desc'; // 高学年→低学年を既定に
+        memberSortDir = 'desc';
       } else if (memberSortKey === 'height' || memberSortKey === 'weight') {
         memberSortDir = 'desc';
       } else {
@@ -3888,25 +4078,30 @@
         document.getElementById('memberName').value = m.name;
         document.getElementById('memberCategory').value = m.category || '小学生';
         document.getElementById('memberGender').value = m.gender || '男子';
-        document.getElementById('memberGrade').value = m.grade || '';
+        document.getElementById('memberBirthDate').value = m.birthDate || '';
+        document.getElementById('memberGrade').value = getDisplayGrade(m);
         document.getElementById('memberHeight').value = m.height || '';
         document.getElementById('memberWeight').value = m.weight || '';
         document.getElementById('memberMeasureDate').value = (latest && latest.date) || todayStr;
         document.getElementById('memberPassword').value = m.password || '';
         updateMemberPhotoPreview(m.photo || '');
+        populateMemberSchoolSelect(m.category || '小学生', m.school || '');
       } else {
         titleEl.innerHTML = '<i class="fa-solid fa-user-plus"></i><span>メンバーを追加</span>';
         document.getElementById('memberName').value = '';
         document.getElementById('memberCategory').value = '小学生';
         document.getElementById('memberGender').value = '男子';
+        document.getElementById('memberBirthDate').value = '';
         document.getElementById('memberGrade').value = '';
         document.getElementById('memberHeight').value = '';
         document.getElementById('memberWeight').value = '';
         document.getElementById('memberMeasureDate').value = todayStr;
         document.getElementById('memberPassword').value = '';
         updateMemberPhotoPreview('');
+        populateMemberSchoolSelect('小学生', '');
       }
 
+      updateMemberSchoolFieldVisibility();
       openModal('memberModal');
     }
 
@@ -3917,6 +4112,16 @@
         return;
       }
       const id = document.getElementById('editingMemberId').value;
+      const categoryVal = document.getElementById('memberCategory').value;
+      const birthDateVal = document.getElementById('memberBirthDate').value || '';
+      let gradeVal = document.getElementById('memberGrade').value.trim();
+      if ((categoryVal === '小学生' || categoryVal === '中学生') && birthDateVal) {
+        const autoGrade = calcGradeFromBirthDate(birthDateVal);
+        if (autoGrade) gradeVal = autoGrade;
+      }
+      const schoolVal = (categoryVal === '小学生' || categoryVal === '中学生')
+        ? (document.getElementById('memberSchool').value || '')
+        : '';
       const heightVal = document.getElementById('memberHeight').value.trim();
       const weightVal = document.getElementById('memberWeight').value.trim();
       const measureDate = document.getElementById('memberMeasureDate').value || new Date().toISOString().slice(0, 10);
@@ -3949,9 +4154,11 @@
           const updated = {
             ...prev,
             name: document.getElementById('memberName').value.trim(),
-            category: document.getElementById('memberCategory').value,
+            category: categoryVal,
             gender: genderVal,
-            grade: document.getElementById('memberGrade').value.trim(),
+            grade: gradeVal,
+            birthDate: birthDateVal,
+            school: schoolVal,
             height: heightVal,
             weight: weightVal,
             password: passwordVal,
@@ -3974,9 +4181,11 @@
         const created = {
           id: 'm_' + Date.now(),
           name: document.getElementById('memberName').value.trim(),
-          category: document.getElementById('memberCategory').value,
+          category: categoryVal,
           gender: genderVal,
-          grade: document.getElementById('memberGrade').value.trim(),
+          grade: gradeVal,
+          birthDate: birthDateVal,
+          school: schoolVal,
           height: heightVal,
           weight: weightVal,
           password: passwordVal,
@@ -3987,7 +4196,6 @@
         appData.members.push(created);
       }
 
-      // 追加・更新後も常に学年・役割順（標準）で表示
       memberSortKey = 'grade';
       memberSortDir = 'desc';
 
@@ -4005,9 +4213,10 @@
       const m = appData.members.find((item) => item.id === memberId);
       if (!m) return;
 
+      const displayGrade = getDisplayGrade(m);
       document.getElementById('pwModalMemberId').value = m.id;
       document.getElementById('pwModalMemberInfo').innerHTML = `
-        対象：<span class="text-ai font-black">${escapeHtml(m.name)}</span>（${escapeHtml(m.category)}${m.grade ? '・' + escapeHtml(m.grade) : ''}）
+        対象：<span class="text-ai font-black">${escapeHtml(m.name)}</span>（${escapeHtml(m.category)}${displayGrade ? '・' + escapeHtml(displayGrade) : ''}）
         <div class="text-[11px] font-normal text-slate-500 mt-0.5">現在の状態：${m.password ? '個別パスワード設定済み' : '未設定（初期パスワードを使用）'}</div>
       `;
       document.getElementById('pwModalNewPassword').value = m.password || '';
@@ -4087,6 +4296,7 @@
         const isSelf = currentUserId === m.id;
         const canEditBody = canEditMemberRecord(m.id);
         const canChangePw = canChangeMemberPassword(m.id);
+        const displayGrade = getDisplayGrade(m);
         const latestRec = m.bodyHistory.length > 0 ? m.bodyHistory[m.bodyHistory.length - 1] : null;
         const heightText = m.height ? `${escapeHtml(m.height)}cm` : '-';
         const weightText = m.weight ? `${escapeHtml(m.weight)}kg` : '-';
@@ -4118,7 +4328,9 @@
                 <span class="text-sm font-black text-slate-800 whitespace-nowrap">
                   ${escapeHtml(m.name)}
                 </span>
-                ${m.grade ? `<span class="text-xs font-bold text-slate-600 shrink-0">${escapeHtml(m.grade)}</span>` : ''}
+                ${displayGrade ? `<span class="text-xs font-bold text-slate-600 shrink-0">${escapeHtml(displayGrade)}</span>` : ''}
+                ${(m.category === '小学生' || m.category === '中学生') && m.school ? `<span class="px-1.5 py-0.5 rounded bg-suna text-slate-700 border border-suna-dark text-[10px] font-bold shrink-0"><i class="fa-solid fa-school mr-0.5 text-ai"></i>${escapeHtml(m.school)}</span>` : ''}
+                ${m.birthDate ? `<span class="text-[10px] font-bold text-slate-500 shrink-0"><i class="fa-solid fa-cake-candles mr-0.5 text-amber-500"></i>${escapeHtml(formatBirthDateShort(m.birthDate))}</span>` : ''}
                 ${isSelf ? '<span class="px-1.5 py-0.5 rounded bg-ai text-white text-[9px] font-black shrink-0">本人</span>' : ''}
               </div>
             </div>
@@ -4337,6 +4549,7 @@
         const hist = m.bodyHistory || [];
         const first = hist[0];
         const latest = hist[hist.length - 1];
+        const displayGrade = getDisplayGrade(m);
 
         let diffText = '初回記録のみ';
         if (first && latest && hist.length >= 2) {
@@ -4356,7 +4569,7 @@
               <div class="min-w-0">
                 <div class="text-xs font-black text-slate-800 truncate">
                   ${escapeHtml(m.name)}
-                  ${m.grade ? `<span class="text-[10px] font-bold text-slate-500 ml-1">${escapeHtml(m.grade)}</span>` : ''}
+                  ${displayGrade ? `<span class="text-[10px] font-bold text-slate-500 ml-1">${escapeHtml(displayGrade)}</span>` : ''}
                 </div>
                 <div class="text-[10px] font-bold text-slate-500 truncate">${diffText}</div>
               </div>
@@ -4603,6 +4816,7 @@
 
       const catStyle = getCategoryStyle(m.category);
       const canEdit = canEditMemberRecord(m.id);
+      const displayGrade = getDisplayGrade(m);
       const headerEl = document.getElementById('bodyRecordMemberHeader');
       const editBox = document.getElementById('bodyRecordEditBox');
       const readOnlyNotice = document.getElementById('bodyRecordReadOnlyNotice');
@@ -4618,7 +4832,7 @@
             <div class="flex items-center space-x-1.5">
               <span class="px-2 py-0.5 rounded text-[10px] font-black ${catStyle.badge}">${escapeHtml(m.category)}</span>
               <span class="text-sm font-black text-slate-800 truncate">${escapeHtml(m.name)}</span>
-              ${m.grade ? `<span class="text-xs font-bold text-slate-500">${escapeHtml(m.grade)}</span>` : ''}
+              ${displayGrade ? `<span class="text-xs font-bold text-slate-500">${escapeHtml(displayGrade)}</span>` : ''}
             </div>
             <div class="text-[11px] text-slate-500 mt-0.5">
               最新記録：${latest ? `${formatFullDateJP(latest.date)}（${latest.height || '-'}cm / ${latest.weight || '-'}kg）` : '未記録'}
@@ -4645,67 +4859,131 @@
       const asc = m.bodyHistory;
       const rowsDesc = asc.map((rec, idx) => {
         const prev = idx > 0 ? asc[idx - 1] : null;
-        let diffHtml = '';
+        let hDiff = '';
+        let wDiff = '';
         if (prev) {
-          const dh = (parseFloat(rec.height) - parseFloat(prev.height));
-          const dw = (parseFloat(rec.weight) - parseFloat(prev.weight));
-          const parts = [];
-          if (Number.isFinite(dh) && dh !== 0) {
-            parts.push(`<span class="${dh > 0 ? 'text-ai' : 'text-slate-500'}">${dh > 0 ? '+' : ''}${dh.toFixed(1)}cm</span>`);
-          }
-          if (Number.isFinite(dw) && dw !== 0) {
-            parts.push(`<span class="${dw > 0 ? 'text-aka' : 'text-midori'}">${dw > 0 ? '+' : ''}${dw.toFixed(1)}kg</span>`);
-          }
-          if (parts.length > 0) {
-            diffHtml = `<span class="text-[10px] font-bold ml-1.5">(${parts.join(' / ')})</span>`;
-          }
+          const dh = parseFloat(rec.height) - parseFloat(prev.height);
+          const dw = parseFloat(rec.weight) - parseFloat(prev.weight);
+          if (Number.isFinite(dh)) hDiff = `<span class="text-[10px] font-bold ${dh >= 0 ? 'text-ai' : 'text-slate-500'} ml-1">(${dh >= 0 ? '+' : ''}${dh.toFixed(1)})</span>`;
+          if (Number.isFinite(dw)) wDiff = `<span class="text-[10px] font-bold ${dw >= 0 ? 'text-aka' : 'text-slate-500'} ml-1">(${dw >= 0 ? '+' : ''}${dw.toFixed(1)})</span>`;
         }
-        return { rec, diffHtml };
-      }).reverse();
-
-      listEl.innerHTML = rowsDesc.map(({ rec, diffHtml }) => `
-        <div class="px-3 py-2 bg-white flex items-center justify-between gap-2 text-xs">
-          <div class="min-w-0">
-            <div class="font-bold text-slate-600">${formatFullDateJP(rec.date)}</div>
-            <div class="font-black text-slate-800 mt-0.5">
-              <span>身長 ${rec.height ? escapeHtml(rec.height) + ' cm' : '-'}</span>
-              <span class="text-slate-300 mx-1.5">/</span>
-              <span>体重 ${rec.weight ? escapeHtml(rec.weight) + ' kg' : '-'}</span>
-              ${diffHtml}
+        return `
+          <div class="px-3 py-2 flex items-center justify-between gap-2 text-xs bg-white hover:bg-suna/30">
+            <div class="space-y-0.5 min-w-0">
+              <div class="font-bold text-slate-500">${formatFullDateJP(rec.date)}</div>
+              <div class="flex flex-wrap items-center gap-x-3 font-black">
+                <span class="text-ai">身長：${rec.height ? escapeHtml(rec.height) + 'cm' : '-'}${hDiff}</span>
+                <span class="text-aka">体重：${rec.weight ? escapeHtml(rec.weight) + 'kg' : '-'}${wDiff}</span>
+              </div>
             </div>
+            ${canEdit ? `
+              <div class="flex items-center space-x-1 shrink-0">
+                <button type="button" onclick="startEditBodyRecord('${m.id}', '${rec.id}')"
+                  class="w-7 h-7 rounded-lg bg-suna hover:bg-ai-pale text-slate-600 hover:text-ai flex items-center justify-center cursor-pointer" title="修正">
+                  <i class="fa-solid fa-pen text-[10px]"></i>
+                </button>
+                <button type="button" onclick="deleteBodyRecord('${m.id}', '${rec.id}')"
+                  class="w-7 h-7 rounded-lg bg-aka-light text-aka hover:opacity-80 flex items-center justify-center cursor-pointer" title="削除">
+                  <i class="fa-solid fa-trash text-[10px]"></i>
+                </button>
+              </div>
+            ` : ''}
           </div>
-          ${canEdit ? `
-            <div class="flex items-center space-x-1 shrink-0">
-              <button type="button" onclick="startEditBodyRecord('${m.id}', '${rec.id}')"
-                class="px-2 py-1 rounded-lg border border-suna-dark bg-suna/50 hover:bg-ai-pale text-ai font-bold text-[11px] cursor-pointer" title="修正">
-                <i class="fa-solid fa-pen"></i>
-              </button>
-              <button type="button" onclick="deleteBodyRecord('${m.id}', '${rec.id}')"
-                class="px-2 py-1 rounded-lg border border-red-200 bg-aka-light/60 hover:bg-aka-light text-aka font-bold text-[11px] cursor-pointer" title="削除">
-                <i class="fa-solid fa-trash"></i>
-              </button>
-            </div>
-          ` : ''}
-        </div>
-      `).join('');
+        `;
+      }).reverse().join('');
+
+      listEl.innerHTML = rowsDesc;
     }
 
-    // ==================== 7C. Excel / Googleスプレッドシートからの名簿一括取込 ====================
-    function downloadMemberTemplateExcel() {
-      if (typeof XLSX === 'undefined') {
-        showToast('Excel機能を読込中です');
+    // ==================== 7C. Excel / スプレッドシート 名簿一括取込 ====================
+    function normalizeImportRow(raw) {
+      if (!raw || !Array.isArray(raw)) return null;
+      const cells = raw.map((c) => String(c ?? '').trim());
+      const name = cells[0] || '';
+      if (!name || name === '氏名' || name === '名前') return null;
+
+      let category = cells[1] || '小学生';
+      if (!['小学生', '中学生', '指導者', '一般'].includes(category)) {
+        if (category.includes('中')) category = '中学生';
+        else if (category.includes('指導') || category.includes('監督') || category.includes('コーチ')) category = '指導者';
+        else if (category.includes('一般') || category.includes('大人')) category = '一般';
+        else category = '小学生';
+      }
+
+      let gender = cells[2] || '男子';
+      if (gender.includes('女')) gender = '女子';
+      else gender = '男子';
+
+      const grade = cells[3] || '';
+      const height = cells[4] ? cells[4].replace(/[^\d.]/g, '') : '';
+      const weight = cells[5] ? cells[5].replace(/[^\d.]/g, '') : '';
+
+      return { name, category, gender, grade, height, weight, selected: true };
+    }
+
+    function openMemberImportPreview(rows) {
+      pendingImportRows = rows.filter(Boolean);
+      const summaryEl = document.getElementById('importSummaryText');
+      const container = document.getElementById('importPreviewTableContainer');
+      if (!summaryEl || !container) return;
+
+      if (pendingImportRows.length === 0) {
+        showToast('読み込めるメンバーデータが見つかりませんでした');
         return;
       }
-      const rows = [
-        ['氏名', '区分', '性別', '学年・役割', '身長(cm)', '体重(kg)'],
-        ['滑川 太郎', '小学生', '男子', '小4', 138, 35],
-        ['富山 花子', '中学生', '女子', '中1', 158, 49],
-        ['水橋 コーチ', '指導者', '男子', 'コーチ', 174, 80]
+
+      summaryEl.textContent = `${pendingImportRows.length}件のメンバーデータを検出しました`;
+      const bodyRows = pendingImportRows.map((r, idx) => `
+        <tr class="border-t border-suna-dark text-xs">
+          <td class="px-2 py-1.5 text-center">
+            <input type="checkbox" class="import-row-cb w-4 h-4 rounded" data-idx="${idx}" checked>
+          </td>
+          <td class="px-2 py-1.5 font-black text-slate-800 whitespace-nowrap">${escapeHtml(r.name)}</td>
+          <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(r.category)}</td>
+          <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(r.gender)}</td>
+          <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(r.grade || '-')}</td>
+          <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(r.height || '-')}</td>
+          <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(r.weight || '-')}</td>
+        </tr>
+      `).join('');
+
+      container.innerHTML = `
+        <table class="w-full text-left border-collapse">
+          <thead class="bg-suna text-[11px] font-black text-slate-700 sticky top-0">
+            <tr>
+              <th class="px-2 py-2 text-center w-10">取込</th>
+              <th class="px-2 py-2">氏名</th>
+              <th class="px-2 py-2 text-center">区分</th>
+              <th class="px-2 py-2 text-center">性別</th>
+              <th class="px-2 py-2 text-center">学年・役割</th>
+              <th class="px-2 py-2 text-center">身長</th>
+              <th class="px-2 py-2 text-center">体重</th>
+            </tr>
+          </thead>
+          <tbody class="bg-white">
+            ${bodyRows}
+          </tbody>
+        </table>
+      `;
+      openModal('memberImportModal');
+    }
+
+    function downloadMemberTemplateExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('Excel出力ライブラリを読込中です');
+        return;
+      }
+      const header = ['氏名', '区分', '性別', '学年・役割', '身長', '体重'];
+      const sample = [
+        ['滑川 太郎', '小学生', '男子', '小3', '132', '31'],
+        ['滑川 花子', '中学生', '女子', '中1', '156', '48'],
+        ['滑川 一郎', '指導者', '男子', 'コーチ', '172', '76']
       ];
       const wb = XLSX.utils.book_new();
-      const ws = XLSX.utils.aoa_to_sheet(rows);
-      XLSX.utils.book_append_sheet(wb, ws, '名簿テンプレート');
-      XLSX.writeFile(wb, '滑川相撲クラブ_名簿テンプレート.xlsx');
+      const ws = XLSX.utils.aoa_to_sheet([header, ...sample]);
+      XLSX.utils.book_append_sheet(wb, ws, '名簿取込用');
+      XLSX.writeFile(wb, '滑川相撲クラブ_名簿取込テンプレート.xlsx');
+      showToast('テンプレートExcelをダウンロードしました');
     }
 
     function handleMemberDragOver(e) {
@@ -4714,45 +4992,39 @@
     }
 
     function handleMemberDragLeave(e) {
+      e.preventDefault();
       e.currentTarget.classList.remove('border-ai', 'bg-ai-pale/50');
     }
 
     function handleMemberDrop(e) {
       e.preventDefault();
       e.currentTarget.classList.remove('border-ai', 'bg-ai-pale/50');
-      if (!isCoachMode) {
-        showToast('名簿の一括取込は指導者のみ可能です');
-        return;
-      }
       const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-      if (file) processMemberSpreadsheetFile(file);
+      if (file) processMemberExcelFile(file);
     }
 
     function handleMemberExcelFile(e) {
-      if (!isCoachMode) {
-        showToast('名簿の一括取込は指導者のみ可能です');
-        return;
-      }
       const file = e.target.files && e.target.files[0];
-      if (file) processMemberSpreadsheetFile(file);
+      if (file) processMemberExcelFile(file);
       e.target.value = '';
     }
 
-    function processMemberSpreadsheetFile(file) {
+    function processMemberExcelFile(file) {
       if (typeof XLSX === 'undefined') {
-        showToast('Excel読込ライブラリが準備できていません');
+        showToast('Excel読込ライブラリを読込中です');
         return;
       }
       const reader = new FileReader();
-      reader.onload = function (evt) {
+      reader.onload = (ev) => {
         try {
-          const data = new Uint8Array(evt.target.result);
+          const data = new Uint8Array(ev.target.result);
           const workbook = XLSX.read(data, { type: 'array' });
           const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-          const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1, defval: '' });
-          openMemberImportPreview(rows);
+          const aoa = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
+          const parsed = aoa.map(normalizeImportRow).filter(Boolean);
+          openMemberImportPreview(parsed);
         } catch (err) {
-          console.error(err);
+          console.error('Excel parse error:', err);
           showToast('ファイルの読み込みに失敗しました');
         }
       };
@@ -4760,228 +5032,459 @@
     }
 
     function parsePastedMembers() {
-      if (!isCoachMode) {
-        showToast('名簿の一括取込は指導者のみ可能です');
+      const textarea = document.getElementById('memberPasteTextarea');
+      const text = textarea ? textarea.value.trim() : '';
+      if (!text) {
+        showToast('貼り付け欄にデータがありません');
         return;
       }
-      const raw = (document.getElementById('memberPasteTextarea').value || '').trim();
-      if (!raw) {
-        showToast('スプレッドシートの内容を貼り付けてください');
-        return;
-      }
-      const lines = raw.split(/\r?\n/).filter((line) => line.trim() !== '');
-      const rows = lines.map((line) => {
-        if (line.includes('\t')) return line.split('\t');
-        if (line.includes(',')) return line.split(',');
-        return line.trim().split(/\s+/);
-      });
-      openMemberImportPreview(rows);
-    }
-
-    function inferCategoryFromRow(catCell, gradeCell) {
-      const joined = `${catCell} ${gradeCell}`;
-      if (joined.includes('指導') || joined.includes('監督') || joined.includes('コーチ')) return '指導者';
-      if (joined.includes('中') || joined.includes('中学')) return '中学生';
-      if (joined.includes('一般') || joined.includes('大人') || joined.includes('高校')) return '一般';
-      return '小学生';
-    }
-
-    function cleanNumericUnit(val) {
-      if (val === null || val === undefined) return '';
-      return String(val).replace(/[^\d.]/g, '');
-    }
-
-    function normalizeNameForMatch(name) {
-      return String(name || '').replace(/[\s　]+/g, '').trim();
-    }
-
-    function inferGenderFromText(text) {
-      const s = String(text || '').trim();
-      if (s.includes('女')) return '女子';
-      return '男子';
-    }
-
-    function openMemberImportPreview(rawRows) {
-      const parsed = [];
-      rawRows.forEach((row, index) => {
-        const cols = row.map((c) => String(c || '').trim());
-        if (cols.every((c) => c === '')) return;
-        if (index === 0 && (cols[0].includes('氏名') || cols[0].includes('名前') || cols[0].toLowerCase() === 'name')) {
-          return;
-        }
-        const name = cols[0];
-        if (!name) return;
-        const rawCat = cols[1] || '';
-
-        const col2 = cols[2] || '';
-        const hasGenderCol = col2 === '男子' || col2 === '女子' || col2 === '男' || col2 === '女';
-        const gender = hasGenderCol ? inferGenderFromText(col2) : '男子';
-        const grade = hasGenderCol ? (cols[3] || '') : col2;
-        const category = inferCategoryFromRow(rawCat, grade);
-        const height = cleanNumericUnit(hasGenderCol ? cols[4] : cols[3]);
-        const weight = cleanNumericUnit(hasGenderCol ? cols[5] : cols[4]);
-
-        parsed.push({
-          checked: true,
-          name,
-          category,
-          gender,
-          grade,
-          height,
-          weight
-        });
-      });
-
-      if (parsed.length === 0) {
-        showToast('有効なメンバー行が見つかりませんでした');
-        return;
-      }
-
-      pendingImportRows = parsed;
-      renderMemberImportPreviewTable();
-      openModal('memberImportModal');
-    }
-
-    function renderMemberImportPreviewTable() {
-      const summary = document.getElementById('importSummaryText');
-      const container = document.getElementById('importPreviewTableContainer');
-      if (!summary || !container) return;
-
-      summary.textContent = `${pendingImportRows.length}件のメンバーデータを検出しました`;
-
-      const rowsHtml = pendingImportRows.map((r, idx) => {
-        const isExisting = appData.members.some((m) => normalizeNameForMatch(m.name) === normalizeNameForMatch(r.name));
-        return `
-          <tr class="border-t border-suna-dark text-xs">
-            <td class="px-2.5 py-2 text-center">
-              <input type="checkbox" ${r.checked ? 'checked' : ''} onchange="pendingImportRows[${idx}].checked = this.checked">
-            </td>
-            <td class="px-2.5 py-2 font-black text-slate-800">
-              ${escapeHtml(r.name)}
-              ${isExisting ? '<span class="ml-1 px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-black">既存</span>' : '<span class="ml-1 px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 text-[9px] font-black">新規</span>'}
-            </td>
-            <td class="px-2.5 py-2 font-bold">${escapeHtml(r.category)}</td>
-            <td class="px-2.5 py-2 font-bold">${escapeHtml(r.gender || '男子')}</td>
-            <td class="px-2.5 py-2">${escapeHtml(r.grade || '-')}</td>
-            <td class="px-2.5 py-2">${r.height ? escapeHtml(r.height) + 'cm' : '-'}</td>
-            <td class="px-2.5 py-2">${r.weight ? escapeHtml(r.weight) + 'kg' : '-'}</td>
-          </tr>
-        `;
-      }).join('');
-
-      container.innerHTML = `
-        <table class="w-full text-left border-collapse">
-          <thead class="bg-suna text-[11px] font-black text-slate-600">
-            <tr>
-              <th class="px-2.5 py-2 text-center">取込</th>
-              <th class="px-2.5 py-2">氏名</th>
-              <th class="px-2.5 py-2">区分</th>
-              <th class="px-2.5 py-2">性別</th>
-              <th class="px-2.5 py-2">学年・役割</th>
-              <th class="px-2.5 py-2">身長</th>
-              <th class="px-2.5 py-2">体重</th>
-            </tr>
-          </thead>
-          <tbody>${rowsHtml}</tbody>
-        </table>
-      `;
+      const lines = text.split(/\r?\n/).filter((l) => l.trim() !== '');
+      const parsed = lines.map((line) => {
+        const sep = line.includes('\t') ? '\t' : ',';
+        return normalizeImportRow(line.split(sep));
+      }).filter(Boolean);
+      openMemberImportPreview(parsed);
     }
 
     async function confirmImportMembers() {
       if (!isCoachMode) {
-        showToast('名簿の一括取込は指導者のみ可能です');
+        showToast('名簿の一括登録は指導者モードON時のみ可能です');
         return;
       }
-      const dupMode = document.getElementById('importDuplicateMode').value;
-      const targets = pendingImportRows.filter((r) => r.checked);
-      if (targets.length === 0) {
-        showToast('取り込む行を選択してください');
-        return;
-      }
+      const modeEl = document.getElementById('importDuplicateMode');
+      const dupMode = modeEl ? modeEl.value : 'overwrite';
+      const checkedIndices = new Set(
+        Array.from(document.querySelectorAll('.import-row-cb:checked')).map((cb) => Number(cb.getAttribute('data-idx')))
+      );
 
       let addedCount = 0;
       let updatedCount = 0;
-      let skippedCount = 0;
+      const todayStr = new Date().toISOString().slice(0, 10);
 
-      targets.forEach((item, idx) => {
-        const normName = normalizeNameForMatch(item.name);
-        const existingIdx = appData.members.findIndex((m) => normalizeNameForMatch(m.name) === normName);
-        const todayStr = new Date().toISOString().slice(0, 10);
-
+      pendingImportRows.forEach((row, idx) => {
+        if (!checkedIndices.has(idx)) return;
+        const existingIdx = appData.members.findIndex((m) => m.name === row.name);
         if (existingIdx !== -1) {
-          if (dupMode === 'overwrite') {
-            const prev = appData.members[existingIdx];
-            ensureMemberBodyHistory(prev);
-            const nextHistory = [...prev.bodyHistory];
-            if (item.height || item.weight) {
-              const sameDateIdx = nextHistory.findIndex((r) => r.date === todayStr);
-              if (sameDateIdx !== -1) {
-                nextHistory[sameDateIdx] = {
-                  ...nextHistory[sameDateIdx],
-                  height: item.height || nextHistory[sameDateIdx].height,
-                  weight: item.weight || nextHistory[sameDateIdx].weight
-                };
-              } else {
-                nextHistory.push({
-                  id: `bh_${Date.now()}_${idx}`,
-                  date: todayStr,
-                  height: item.height || prev.height,
-                  weight: item.weight || prev.weight
-                });
-              }
+          if (dupMode === 'skip') return;
+          const prev = appData.members[existingIdx];
+          ensureMemberBodyHistory(prev);
+          const nextHistory = [...prev.bodyHistory];
+          if (row.height || row.weight) {
+            const sameDateIdx = nextHistory.findIndex((h) => h.date === todayStr);
+            if (sameDateIdx !== -1) {
+              nextHistory[sameDateIdx] = {
+                ...nextHistory[sameDateIdx],
+                height: row.height || nextHistory[sameDateIdx].height,
+                weight: row.weight || nextHistory[sameDateIdx].weight
+              };
+            } else {
+              nextHistory.push({ id: `bh_imp_${Date.now()}_${idx}`, date: todayStr, height: row.height, weight: row.weight });
             }
-            const updatedMember = {
-              ...prev,
-              name: item.name,
-              category: item.category || prev.category,
-              gender: item.gender || prev.gender || '男子',
-              grade: item.grade || prev.grade,
-              height: item.height || prev.height,
-              weight: item.weight || prev.weight,
-              bodyHistory: nextHistory
-            };
-            ensureMemberBodyHistory(updatedMember);
-            appData.members[existingIdx] = updatedMember;
-            updatedCount++;
-          } else {
-            skippedCount++;
           }
+          appData.members[existingIdx] = {
+            ...prev,
+            category: row.category || prev.category,
+            gender: row.gender || prev.gender,
+            grade: row.grade || prev.grade,
+            height: row.height || prev.height,
+            weight: row.weight || prev.weight,
+            bodyHistory: nextHistory
+          };
+          ensureMemberBodyHistory(appData.members[existingIdx]);
+          updatedCount++;
         } else {
           const initialHistory = [];
-          if (item.height || item.weight) {
-            initialHistory.push({
-              id: `bh_${Date.now()}_${idx}`,
-              date: todayStr,
-              height: item.height,
-              weight: item.weight
-            });
+          if (row.height || row.weight) {
+            initialHistory.push({ id: `bh_imp_${Date.now()}_${idx}`, date: todayStr, height: row.height, weight: row.weight });
           }
-          const newMember = {
-            id: `m_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 6)}`,
-            name: item.name,
-            category: item.category,
-            gender: item.gender || '男子',
-            grade: item.grade,
-            height: item.height,
-            weight: item.weight,
+          const created = {
+            id: `m_${Date.now()}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+            name: row.name,
+            category: row.category,
+            gender: row.gender,
+            grade: row.grade,
+            height: row.height,
+            weight: row.weight,
             photo: '',
             bodyHistory: initialHistory
           };
-          ensureMemberBodyHistory(newMember);
-          appData.members.push(newMember);
+          ensureMemberBodyHistory(created);
+          appData.members.push(created);
           addedCount++;
         }
       });
 
-      // 一括取込後も学年・役割順（標準）で表示
       memberSortKey = 'grade';
       memberSortDir = 'desc';
-
       await saveData();
-      document.getElementById('memberPasteTextarea').value = '';
       closeModal('memberImportModal');
+      const textarea = document.getElementById('memberPasteTextarea');
+      if (textarea) textarea.value = '';
       renderAll();
-      showToast(`新規${addedCount}名・更新${updatedCount}名を取り込みました${skippedCount ? `（スキップ${skippedCount}名）` : ''}`);
+      showToast(`新規 ${addedCount}名 / 更新 ${updatedCount}名 を反映しました`);
+    }
+
+    // ==================== 7D. 富山県内 小中学校データ（滑川市先頭・東→西順） ====================
+    const TOYAMA_SCHOOLS_BY_CITY = [
+      {
+        city: '滑川市',
+        elementary: ['寺家小学校', '田中小学校', '東部小学校', '西部小学校', '南部小学校', '北部小学校', '北加積小学校'],
+        juniorHigh: ['滑川中学校', '早月中学校']
+      },
+      {
+        city: '朝日町',
+        elementary: ['さみさと小学校', 'あさひ野小学校'],
+        juniorHigh: ['朝日中学校']
+      },
+      {
+        city: '入善町',
+        elementary: ['入善小学校', '上青小学校', '飯野小学校', '桃李小学校', '黒東小学校', '朝日野小学校'],
+        juniorHigh: ['入善中学校', '入善西中学校']
+      },
+      {
+        city: '黒部市',
+        elementary: ['生地小学校', '石田小学校', '村椿小学校', '中央小学校', '桜井小学校', '前沢小学校', 'たかせ小学校', '若栗小学校', '荻生小学校', '宇奈月小学校'],
+        juniorHigh: ['清明中学校', '明峰中学校', '高志野中学校', '宇奈月中学校']
+      },
+      {
+        city: '魚津市',
+        elementary: ['よつば小学校', '星の杜小学校', '東部小学校', '経田小学校', '道下小学校', '村木小学校', '住吉小学校', '上中島小学校', '西布施小学校', '松倉小学校'],
+        juniorHigh: ['東部中学校', '西部中学校']
+      },
+      {
+        city: '上市町',
+        elementary: ['上市中央小学校', '宮川小学校', '南加積小学校', '陽南小学校', '相ノ木小学校'],
+        juniorHigh: ['上市中学校']
+      },
+      {
+        city: '立山町',
+        elementary: ['立山中央小学校', '五百石小学校', '高野小学校', '利田小学校', '立山北部小学校', '釜ヶ淵小学校', '日中上野小学校', '新瀬戸小学校'],
+        juniorHigh: ['雄山中学校']
+      },
+      {
+        city: '舟橋村',
+        elementary: ['舟橋小学校'],
+        juniorHigh: ['舟橋中学校']
+      },
+      {
+        city: '富山市',
+        elementary: ['柳町小学校', '中央小学校', '芝園小学校', '奥田小学校', '岩瀬小学校', '豊田小学校', '新庄小学校', '堀川小学校', '山室小学校', '月岡小学校', '速星小学校', '婦中中央小学校', '八尾小学校', '大沢野小学校', '大庄小学校', '山田小学校', '細入小学校'],
+        juniorHigh: ['芝園中学校', '南部中学校', '東部中学校', '奥田中学校', '岩瀬中学校', '豊田中学校', '新庄中学校', '堀川中学校', '山室中学校', '月岡中学校', '速星中学校', '婦中中学校', '八尾中学校', '大沢野中学校', '水橋中学校', '富山大学附属中学校']
+      },
+      {
+        city: '射水市',
+        elementary: ['新湊小学校', '放生津小学校', '作道小学校', '片口小学校', '堀岡小学校', '海老江小学校', '塚原小学校', '東明小学校', '中太閤山小学校', '太閤山小学校', '金山小学校', '小杉小学校', '大門小学校', '大島小学校', '下村小学校'],
+        juniorHigh: ['新湊中学校', '新湊南部中学校', '射北中学校', '小杉中学校', '小杉南中学校', '大門中学校']
+      },
+      {
+        city: '高岡市',
+        elementary: ['高岡西部小学校', '成美小学校', '平米小学校', '博労小学校', '定塚小学校', '横田小学校', '西条小学校', '野村小学校', '下関小学校', '伏木小学校', '太田小学校', '二塚小学校', '佐野小学校', '戸出東部小学校', '戸出西部小学校', '中田小学校', '福岡小学校', '木津小学校', '川原小学校', '南星小学校'],
+        juniorHigh: ['高陵中学校', '志貴野中学校', '南星中学校', '芳野中学校', '五位中学校', '戸出中学校', '中田中学校', '福岡中学校', '伏木中学校', '牧野中学校', '高岡西部中学校', '高岡市立高陵中学校']
+      },
+      {
+        city: '氷見市',
+        elementary: ['朝日丘小学校', '比美乃江小学校', '湖南小学校', '十二町小学校', '十三小学校', '海峰小学校', '窪小学校', '上庄小学校', '宮田小学校', '速川小学校', '仏生寺小学校'],
+        juniorHigh: ['北部中学校', '南部中学校', '十三中学校', '西條中学校']
+      },
+      {
+        city: '砺波市',
+        elementary: ['出町小学校', '庄南小学校', '砺波南部小学校', '砺波東部小学校', '庄東小学校', '庄川小学校', '鷹栖小学校', '庄西小学校'],
+        juniorHigh: ['出町中学校', '庄西中学校', '般若中学校', '庄川中学校']
+      },
+      {
+        city: '小矢部市',
+        elementary: ['石動小学校', '東部小学校', '大谷小学校', '蟹谷小学校', '津沢小学校'],
+        juniorHigh: ['石動中学校', '大谷中学校', '蟹谷中学校', '津沢中学校']
+      },
+      {
+        city: '南砺市',
+        elementary: ['福光東部小学校', '福光南部小学校', '福光中部小学校', '吉江小学校', '福野小学校', '城端小学校', '井波小学校', '井口小学校', '平小学校', '上平小学校', '利賀小学校'],
+        juniorHigh: ['福光中学校', '福野中学校', '城端中学校', '井波中学校', '井口中学校', '平中学校', '利賀中学校', '南砺つばき学舎']
+      }
+    ];
+
+    function formatBirthDateShort(dateStr) {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-');
+      if (parts.length !== 3) return dateStr;
+      return `${parts[0]}/${Number(parts[1])}/${Number(parts[2])}`;
+    }
+
+    function populateMemberSchoolSelect(category, currentSchool = '') {
+      const select = document.getElementById('memberSchool');
+      if (!select) return;
+
+      const isElementary = category === '小学生';
+      const isJuniorHigh = category === '中学生';
+
+      if (!isElementary && !isJuniorHigh) {
+        select.innerHTML = `<option value="">-- 対象外（小中学生のみ） --</option>`;
+        return;
+      }
+
+      const listKey = isElementary ? 'elementary' : 'juniorHigh';
+      const optionsHtml = TOYAMA_SCHOOLS_BY_CITY.map((group) => {
+        const schools = group[listKey] || [];
+        if (schools.length === 0) return '';
+        const items = schools.map((schoolName) => {
+          const val = `${group.city} ${schoolName}`;
+          const selected = (currentSchool === val || currentSchool === schoolName) ? 'selected' : '';
+          return `<option value="${escapeHtml(val)}" ${selected}>${escapeHtml(schoolName)}</option>`;
+        }).join('');
+        return `<optgroup label="${escapeHtml(group.city)}">${items}</optgroup>`;
+      }).join('');
+
+      let customOption = '';
+      if (currentSchool && !optionsHtml.includes(`value="${escapeHtml(currentSchool)}"`)) {
+        customOption = `<option value="${escapeHtml(currentSchool)}" selected>${escapeHtml(currentSchool)}（登録済み）</option>`;
+      }
+
+      select.innerHTML = `<option value="">-- 所属校を選択 --</option>${customOption}${optionsHtml}`;
+    }
+
+    function updateMemberSchoolFieldVisibility() {
+      const cat = document.getElementById('memberCategory').value;
+      const wrapper = document.getElementById('memberSchoolFieldWrapper');
+      const select = document.getElementById('memberSchool');
+      if (!wrapper || !select) return;
+
+      const show = cat === '小学生' || cat === '中学生';
+      if (show) {
+        wrapper.classList.remove('hidden');
+        populateMemberSchoolSelect(cat, select.value || '');
+      } else {
+        wrapper.classList.add('hidden');
+      }
+    }
+
+    // ==================== 7E. 総会資料PDFプレビュー・出力（出欠・大会成績の分割＆複数ページ対応） ====================
+    function getFiscalYearFromDateStr(dateStr) {
+      if (!dateStr) return todayObj.getFullYear();
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3) return todayObj.getFullYear();
+      return parts[1] >= 4 ? parts[0] : parts[0] - 1;
+    }
+
+    function getAvailableFiscalYears() {
+      const years = new Set();
+      const currentFy = todayObj.getMonth() >= 3 ? todayObj.getFullYear() : todayObj.getFullYear() - 1;
+      years.add(currentFy);
+      appData.practices.forEach((p) => years.add(getFiscalYearFromDateStr(p.date)));
+      appData.events.forEach((e) => years.add(getFiscalYearFromDateStr(e.date)));
+      appData.tournaments.forEach((t) => years.add(getFiscalYearFromDateStr(t.date)));
+      return Array.from(years).sort((a, b) => b - a);
+    }
+
+    function updatePdfScopeButtonsUI() {
+      ['attendance', 'tournaments', 'both'].forEach((scope) => {
+        const btn = document.getElementById(`pdfScopeBtn-${scope}`);
+        if (!btn) return;
+        if (currentPdfScope === scope) {
+          btn.className = 'px-2.5 py-1 rounded-md transition cursor-pointer bg-white text-ai shadow-2xs';
+        } else {
+          btn.className = 'px-2.5 py-1 rounded-md transition cursor-pointer text-white hover:bg-white/15';
+        }
+      });
+    }
+
+    function setPdfScope(scope) {
+      currentPdfScope = scope || 'attendance';
+      updatePdfScopeButtonsUI();
+      renderGeneralMeetingPdfContent();
+    }
+
+    function openGeneralMeetingPdfModal(scope = 'attendance') {
+      if (!isCoachMode) {
+        showToast('総会資料PDF出力は指導者モードON時のみ利用できます');
+        return;
+      }
+      currentPdfScope = scope || 'attendance';
+      updatePdfScopeButtonsUI();
+      const select = document.getElementById('pdfFiscalYearSelect');
+      if (select) {
+        const years = getAvailableFiscalYears();
+        select.innerHTML = years.map((y) => `<option value="${y}">${y}年度（${y}/4/1〜${y + 1}/3/31）</option>`).join('');
+      }
+      renderGeneralMeetingPdfContent();
+      openModal('generalMeetingPdfModal');
+    }
+
+    function renderGeneralMeetingPdfContent() {
+      const area = document.getElementById('pdfPrintArea');
+      const select = document.getElementById('pdfFiscalYearSelect');
+      if (!area || !select) return;
+
+      const fy = Number(select.value || todayObj.getFullYear());
+      const startStr = `${fy}-04-01`;
+      const endStr = `${fy + 1}-03-31`;
+      const inFy = (d) => d && d >= startStr && d <= endStr;
+
+      const fyPractices = appData.practices.filter((p) => inFy(p.date)).sort((a, b) => a.date.localeCompare(b.date));
+      const fyEvents = appData.events.filter((e) => inFy(e.date)).sort((a, b) => a.date.localeCompare(b.date));
+      const fyTournaments = appData.tournaments.filter((t) => inFy(t.date)).sort((a, b) => a.date.localeCompare(b.date));
+      const sortedMembers = getSortedMembersWithIndices().map((x) => x.member);
+
+      const countElem = sortedMembers.filter((m) => m.category === '小学生').length;
+      const countJh = sortedMembers.filter((m) => m.category === '中学生').length;
+      const countCoach = sortedMembers.filter((m) => isCoachMember(m)).length;
+      const createdDateText = `${todayObj.getFullYear()}年${todayObj.getMonth() + 1}月${todayObj.getDate()}日 作成`;
+
+      const showAttendance = currentPdfScope === 'attendance' || currentPdfScope === 'both';
+      const showTournaments = currentPdfScope === 'tournaments' || currentPdfScope === 'both';
+
+      const docTitle = currentPdfScope === 'attendance'
+        ? `${fy}年度 出欠集計報告書`
+        : currentPdfScope === 'tournaments'
+          ? `${fy}年度 大会成績報告書`
+          : `${fy}年度 活動・出欠・大会成績報告書`;
+
+      // 出欠集計テーブル行
+      const attRowsHtml = sortedMembers.map((m) => {
+        let pPresent = 0, pLate = 0, pAbsent = 0;
+        fyPractices.forEach((p) => {
+          const st = (appData.attendance[`practice:${p.id}`] || {})[m.id] || 'unanswered';
+          if (st === 'present') pPresent++;
+          else if (st === 'late') pLate++;
+          else if (st === 'absent') pAbsent++;
+        });
+        const pRate = fyPractices.length > 0 ? Math.round(((pPresent + pLate) / fyPractices.length) * 100) : null;
+
+        let ePresent = 0, eLate = 0, eAbsent = 0;
+        fyEvents.forEach((ev) => {
+          const st = (appData.attendance[`event:${ev.id}`] || {})[m.id] || 'unanswered';
+          if (st === 'present') ePresent++;
+          else if (st === 'late') eLate++;
+          else if (st === 'absent') eAbsent++;
+        });
+        const eRate = fyEvents.length > 0 ? Math.round(((ePresent + eLate) / fyEvents.length) * 100) : null;
+        const displayGrade = getDisplayGrade(m);
+
+        return `
+          <tr class="border-b border-slate-300 text-xs">
+            <td class="px-2 py-1.5 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(m.name)}</td>
+            <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(m.category)}${displayGrade ? `・${escapeHtml(displayGrade)}` : ''}</td>
+            <td class="px-2 py-1.5 text-center whitespace-nowrap">${escapeHtml(m.school || '-')}</td>
+            <td class="px-2 py-1.5 text-center font-bold">${pPresent}</td>
+            <td class="px-2 py-1.5 text-center">${pLate}</td>
+            <td class="px-2 py-1.5 text-center">${pAbsent}</td>
+            <td class="px-2 py-1.5 text-center font-black text-ai">${pRate !== null ? `${pRate}%` : '-'}</td>
+            <td class="px-2 py-1.5 text-center font-bold">${ePresent + eLate}/${fyEvents.length}</td>
+            <td class="px-2 py-1.5 text-center font-black text-midori">${eRate !== null ? `${eRate}%` : '-'}</td>
+          </tr>
+        `;
+      }).join('');
+
+      // 大会結果ブロック（pdf-cardで途中改ページを防止）
+      const tournamentBlocksHtml = fyTournaments.length === 0
+        ? `<div class="p-4 text-center text-xs text-slate-500 border border-slate-300 rounded-lg">${fy}年度の大会データはありません。</div>`
+        : fyTournaments.map((t) => {
+            const indResults = t.individualResults || {};
+            const indRows = sortedMembers
+              .map((m) => ({ member: m, result: String(indResults[m.id] || '').trim() }))
+              .filter((x) => x.result !== '');
+            return `
+              <div class="pdf-card border border-slate-300 rounded-lg overflow-hidden mb-3">
+                <div class="bg-slate-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300">
+                  <div class="text-xs font-black text-ai">
+                    <span class="mr-2">${formatFullDateJP(t.date)}</span>
+                    <span>${escapeHtml(t.name)}</span>
+                  </div>
+                  <div class="text-[11px] text-slate-600">${escapeHtml(t.location || '')}</div>
+                </div>
+                <div class="p-3 space-y-2 text-xs">
+                  ${t.hasTeam ? `
+                    <div>
+                      <span class="font-black text-slate-700 mr-1.5">【団体戦】</span>
+                      <span>${escapeHtml(t.teamResult || '結果未登録')}</span>
+                    </div>
+                  ` : ''}
+                  <div>
+                    <div class="font-black text-slate-700 mb-1">【個人戦】</div>
+                    ${indRows.length > 0 ? `
+                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                        ${indRows.map((x) => `
+                          <div class="flex items-center justify-between px-2 py-1 bg-slate-50 rounded border border-slate-200">
+                            <span class="font-bold">${escapeHtml(x.member.name)}<span class="text-[10px] text-slate-500 ml-1">(${escapeHtml(getDisplayGrade(x.member) || x.member.category)})</span></span>
+                            <span class="font-black text-slate-900">${escapeHtml(x.result)}</span>
+                          </div>
+                        `).join('')}
+                      </div>
+                    ` : `<div class="text-slate-400">個人戦の結果は未登録です。</div>`}
+                  </div>
+                </div>
+              </div>
+            `;
+          }).join('');
+
+      area.innerHTML = `
+        <div class="space-y-5">
+          <!-- 表紙ヘッダー -->
+          <div class="border-b-2 border-ai pb-3 flex flex-wrap items-end justify-between gap-2">
+            <div>
+              <div class="text-xs font-bold text-slate-500">滑川相撲クラブ 定期総会資料</div>
+              <h1 class="text-xl sm:text-2xl font-black text-ai mt-0.5">${docTitle}</h1>
+              <div class="text-xs text-slate-600 mt-1">集計期間：${fy}年4月1日 〜 ${fy + 1}年3月31日</div>
+            </div>
+            <div class="text-right text-[11px] text-slate-500">
+              <div>${createdDateText}</div>
+              <div>クラブ員 ${sortedMembers.length}名（小学生 ${countElem} / 中学生 ${countJh} / 指導者 ${countCoach}）</div>
+            </div>
+          </div>
+
+          ${showAttendance ? `
+            <div class="grid grid-cols-2 gap-3 text-center">
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-300">
+                <div class="text-[11px] font-bold text-slate-500">年度内 稽古回数</div>
+                <div class="text-lg font-black text-ai mt-0.5">${fyPractices.length} 回</div>
+              </div>
+              <div class="p-3 rounded-lg bg-slate-50 border border-slate-300">
+                <div class="text-[11px] font-bold text-slate-500">年度内 行事回数</div>
+                <div class="text-lg font-black text-midori mt-0.5">${fyEvents.length} 回</div>
+              </div>
+            </div>
+            <section class="space-y-2">
+              <h2 class="text-sm font-black text-ai border-l-4 border-ai pl-2">年度内 出欠集計表</h2>
+              <div class="overflow-x-auto border border-slate-300 rounded-lg">
+                <table class="w-full text-left border-collapse">
+                  <thead class="bg-slate-100 text-[11px] font-black text-slate-700 border-b border-slate-300">
+                    <tr>
+                      <th class="px-2 py-2">氏名</th>
+                      <th class="px-2 py-2 text-center">区分・学年</th>
+                      <th class="px-2 py-2 text-center">所属校</th>
+                      <th class="px-2 py-2 text-center">稽古○</th>
+                      <th class="px-2 py-2 text-center">△</th>
+                      <th class="px-2 py-2 text-center">×</th>
+                      <th class="px-2 py-2 text-center text-ai">稽古率</th>
+                      <th class="px-2 py-2 text-center">行事参加</th>
+                      <th class="px-2 py-2 text-center text-midori">行事率</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${attRowsHtml || `<tr><td colspan="9" class="p-4 text-center text-xs text-slate-400">名簿データがありません</td></tr>`}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          ` : ''}
+
+          ${showTournaments ? `
+            <section class="${currentPdfScope === 'both' ? 'pdf-page-break pt-2' : ''} space-y-2">
+              <div class="flex items-center justify-between">
+                <h2 class="text-sm font-black text-aka border-l-4 border-aka pl-2">年度内 大会成績一覧（${fyTournaments.length}大会）</h2>
+              </div>
+              ${tournamentBlocksHtml}
+            </section>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function triggerGeneralMeetingPdfPrint() {
+      if (!isCoachMode) {
+        showToast('指導者モードON時のみ出力できます');
+        return;
+      }
+      window.print();
     }
 
     // ==================== 8. グローバル関数公開＆初期化 ====================
@@ -5032,6 +5535,8 @@
       handleMemberPhotoChange,
       clearMemberPhoto,
       openMemberModal,
+      updateMemberSchoolFieldVisibility,
+      autoFillGradeFromBirthDate,
       handleSaveMember,
       openMemberPasswordModal,
       handleMemberPasswordSubmit,
@@ -5051,6 +5556,10 @@
       handleMemberExcelFile,
       parsePastedMembers,
       confirmImportMembers,
+      openGeneralMeetingPdfModal,
+      setPdfScope,
+      renderGeneralMeetingPdfContent,
+      triggerGeneralMeetingPdfPrint,
       triggerPwaInstallPrompt
     });
 
