@@ -2065,33 +2065,93 @@
       return `${parts[0]}年${parts[1]}月${parts[2]}日(${w})`;
     }
 
-    function getCategoryStyle(category) {
-      switch (category) {
-        case '小学生':
-          return {
-            cardBg: 'bg-sky-50/70 border-sky-200',
-            badge: 'bg-sky-100 text-sky-800 border border-sky-200',
-            avatarBg: 'bg-sky-600 text-white'
-          };
-        case '中学生':
-          return {
-            cardBg: 'bg-emerald-50/70 border-emerald-200',
-            badge: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
-            avatarBg: 'bg-emerald-600 text-white'
-          };
-        case '指導者':
-          return {
-            cardBg: 'bg-rose-50/70 border-rose-200',
-            badge: 'bg-rose-100 text-rose-800 border border-rose-200',
-            avatarBg: 'bg-rose-600 text-white'
-          };
-        default:
-          return {
-            cardBg: 'bg-indigo-50/70 border-indigo-200',
-            badge: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
-            avatarBg: 'bg-indigo-600 text-white'
-          };
+    function toWarekiYear(year) {
+      const y = Number(year);
+      if (y >= 2019) {
+        const r = y - 2018;
+        return r === 1 ? '令和元年' : `令和${r}年`;
       }
+      if (y >= 1989) {
+        const h = y - 1988;
+        return h === 1 ? '平成元年' : `平成${h}年`;
+      }
+      return `${y}年`;
+    }
+
+    function formatFullDateWareki(dateStr) {
+      if (!dateStr) return '';
+      const parts = dateStr.split('-').map(Number);
+      if (parts.length !== 3) return dateStr;
+      const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+      const w = WEEKDAYS_JP[dt.getDay()] || '';
+      return `${toWarekiYear(parts[0])}${parts[1]}月${parts[2]}日(${w})`;
+    }
+
+    function getJapaneseHolidayMap(year) {
+      const holidays = {};
+      const add = (m, d, name) => {
+        holidays[formatDateStr(year, m - 1, d)] = name;
+      };
+      const nthWeekday = (m, weekday, nth) => {
+        const first = new Date(year, m - 1, 1).getDay();
+        const diff = (weekday - first + 7) % 7;
+        return 1 + diff + (nth - 1) * 7;
+      };
+
+      // 固定祝日
+      add(1, 1, '元日');
+      add(2, 11, '建国記念の日');
+      if (year >= 2020) add(2, 23, '天皇誕生日');
+      add(4, 29, '昭和の日');
+      add(5, 3, '憲法記念日');
+      add(5, 4, 'みどりの日');
+      add(5, 5, 'こどもの日');
+      add(8, 11, '山の日');
+      add(11, 3, '文化の日');
+      add(11, 23, '勤労感謝の日');
+
+      // ハッピーマンデー
+      add(1, nthWeekday(1, 1, 2), '成人の日');
+      add(7, nthWeekday(7, 1, 3), '海の日');
+      add(9, nthWeekday(9, 1, 3), '敬老の日');
+      add(10, nthWeekday(10, 1, 2), 'スポーツの日');
+
+      // 春分の日・秋分の日（簡易天文式 1980-2099対応）
+      const vernal = Math.floor(20.8431 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+      const autumn = Math.floor(23.2488 + 0.242194 * (year - 1980) - Math.floor((year - 1980) / 4));
+      add(3, vernal, '春分の日');
+      add(9, autumn, '秋分の日');
+
+      // 振替休日
+      const keys = Object.keys(holidays).sort();
+      keys.forEach((ds) => {
+        const [y, m, d] = ds.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        if (dt.getDay() === 0) {
+          let next = new Date(y, m - 1, d + 1);
+          let nextStr = formatDateStr(next.getFullYear(), next.getMonth(), next.getDate());
+          while (holidays[nextStr]) {
+            next.setDate(next.getDate() + 1);
+            nextStr = formatDateStr(next.getFullYear(), next.getMonth(), next.getDate());
+          }
+          if (next.getFullYear() === year) {
+            holidays[nextStr] = '振替休日';
+          }
+        }
+      });
+
+      return holidays;
+    }
+
+    const __holidayCache = {};
+    function getJapaneseHolidayName(dateStr) {
+      if (!dateStr) return '';
+      const y = Number(dateStr.split('-')[0]);
+      if (!y) return '';
+      if (!__holidayCache[y]) {
+        __holidayCache[y] = getJapaneseHolidayMap(y);
+      }
+      return __holidayCache[y][dateStr] || '';
     }
 
     function getGenderBadgeHtml(gender) {
@@ -2672,10 +2732,11 @@
       for (let d = 1; d <= daysInMonth; d++) {
         const dateStr = formatDateStr(calendarYear, calendarMonth, d);
         const dayOfWeek = new Date(calendarYear, calendarMonth, d).getDay();
+        const holidayName = getJapaneseHolidayName(dateStr);
         const items = getAllSchedulesForDate(dateStr);
         const isToday = dateStr === todayStr;
 
-        const numColor = dayOfWeek === 0 ? 'text-aka' : dayOfWeek === 6 ? 'text-ai-light' : 'text-slate-700';
+        const numColor = (dayOfWeek === 0 || holidayName) ? 'text-aka' : dayOfWeek === 6 ? 'text-ai-light' : 'text-slate-700';
         const badges = items.slice(0, 3).map((it) => {
           const bg = it.kind === 'practice'
             ? 'bg-ai text-white'
@@ -2687,10 +2748,10 @@
 
         cellsHtml += `
           <button type="button" onclick="openDayDetailModal('${dateStr}')"
-            class="min-h-[62px] sm:min-h-[78px] p-1 sm:p-1.5 rounded-xl border ${isToday ? 'border-ai ring-2 ring-ai/30 bg-ai-pale/20' : 'border-suna-dark bg-white'} hover:bg-ai-pale/35 flex flex-col items-stretch text-left transition cursor-pointer">
-            <div class="flex items-center justify-between mb-0.5">
-              <span class="text-xs font-black ${numColor}">${d}</span>
-              ${isToday ? '<span class="text-[8px] font-black px-1 rounded bg-ai text-white">今日</span>' : ''}
+            class="min-h-[62px] sm:min-h-[78px] p-1 sm:p-1.5 rounded-xl border ${isToday ? 'border-ai ring-2 ring-ai/30 bg-ai-pale/20' : holidayName ? 'border-rose-200 bg-rose-50/40' : 'border-suna-dark bg-white'} hover:bg-ai-pale/35 flex flex-col items-stretch text-left transition cursor-pointer">
+            <div class="flex items-center justify-between gap-0.5 mb-0.5">
+              <span class="text-xs font-black ${numColor} shrink-0">${d}</span>
+              ${holidayName ? `<span class="text-[8px] sm:text-[9px] font-bold text-aka truncate" title="${escapeHtml(holidayName)}">${escapeHtml(holidayName)}</span>` : isToday ? '<span class="text-[8px] font-black px-1 rounded bg-ai text-white">今日</span>' : ''}
             </div>
             <div class="space-y-0.5 overflow-hidden">
               ${badges}
@@ -5335,7 +5396,7 @@
       const select = document.getElementById('pdfFiscalYearSelect');
       if (select) {
         const years = getAvailableFiscalYears();
-        select.innerHTML = years.map((y) => `<option value="${y}">${y}年度（${y}/4/1〜${y + 1}/3/31）</option>`).join('');
+        select.innerHTML = years.map((y) => `<option value="${y}">${toWarekiYear(y)}度（${toWarekiYear(y)}4/1〜${toWarekiYear(y + 1)}3/31）</option>`).join('');
       }
       renderGeneralMeetingPdfContent();
       openModal('generalMeetingPdfModal');
@@ -5359,18 +5420,18 @@
       const countElem = sortedMembers.filter((m) => m.category === '小学生').length;
       const countJh = sortedMembers.filter((m) => m.category === '中学生').length;
       const countCoach = sortedMembers.filter((m) => isCoachMember(m)).length;
-      const createdDateText = `${todayObj.getFullYear()}年${todayObj.getMonth() + 1}月${todayObj.getDate()}日 作成`;
+      const fyWareki = toWarekiYear(fy);
+      const nextFyWareki = toWarekiYear(fy + 1);
+      const createdDateText = `${toWarekiYear(todayObj.getFullYear())}${todayObj.getMonth() + 1}月${todayObj.getDate()}日 作成`;
 
       const showAttendance = currentPdfScope === 'attendance' || currentPdfScope === 'both';
       const showTournaments = currentPdfScope === 'tournaments' || currentPdfScope === 'both';
 
       const docTitle = currentPdfScope === 'attendance'
-        ? `${fy}年度 出欠集計報告書`
+        ? `${fyWareki}度 出欠集計報告書`
         : currentPdfScope === 'tournaments'
-          ? `${fy}年度 大会成績報告書`
-          : `${fy}年度 活動・出欠・大会成績報告書`;
-
-      // 出欠集計テーブル行（氏名・区分・学年・出席(○+△)・欠席(×)・出席率）
+          ? `${fyWareki}度 大会成績報告書`
+          : `${fyWareki}度 活動・出欠・大会成績報告書`;
       const attRowsHtml = sortedMembers.map((m) => {
         let pPresent = 0, pLate = 0, pAbsent = 0;
         fyPractices.forEach((p) => {
@@ -5396,7 +5457,7 @@
 
       // 大会結果ブロック（pdf-cardで途中改ページを防止）
       const tournamentBlocksHtml = fyTournaments.length === 0
-        ? `<div class="p-4 text-center text-xs text-slate-500 border border-slate-300 rounded-lg">${fy}年度の大会データはありません。</div>`
+        ? `<div class="p-4 text-center text-xs text-slate-500 border border-slate-300 rounded-lg">${fyWareki}度の大会データはありません。</div>`
         : fyTournaments.map((t) => {
             const indResults = t.individualResults || {};
             const indRows = sortedMembers
@@ -5406,7 +5467,7 @@
               <div class="pdf-card border border-slate-300 rounded-lg overflow-hidden mb-3">
                 <div class="bg-slate-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300">
                   <div class="text-xs font-black text-ai">
-                    <span class="mr-2">${formatFullDateJP(t.date)}</span>
+                    <span class="mr-2">${formatFullDateWareki(t.date)}</span>
                     <span>${escapeHtml(t.name)}</span>
                   </div>
                   <div class="text-[11px] text-slate-600">${escapeHtml(t.location || '')}</div>
@@ -5443,7 +5504,7 @@
             <div>
               <div class="text-xs font-bold text-slate-500">滑川相撲クラブ 定期総会資料</div>
               <h1 class="text-xl sm:text-2xl font-black text-ai mt-0.5">${docTitle}</h1>
-              <div class="text-xs text-slate-600 mt-1">集計期間：${fy}年4月1日 〜 ${fy + 1}年3月31日</div>
+              <div class="text-xs text-slate-600 mt-1">集計期間：${fyWareki}4月1日 〜 ${nextFyWareki}3月31日</div>
             </div>
             <div class="text-right text-[11px] text-slate-500">
               <div>${createdDateText}</div>
