@@ -2161,6 +2161,36 @@
       return `<span class="px-1.5 py-0.5 rounded text-[10px] font-black shrink-0 bg-sky-50 text-sky-700 border border-sky-200">男子</span>`;
     }
 
+    function getCategoryStyle(category) {
+      switch (category) {
+        case '中学生':
+          return {
+            badge: 'bg-emerald-100 text-emerald-800 border border-emerald-200',
+            cardBg: 'bg-emerald-50/40 border-emerald-200/80',
+            avatarBg: 'bg-emerald-600 text-white'
+          };
+        case '指導者':
+          return {
+            badge: 'bg-rose-100 text-rose-800 border border-rose-200',
+            cardBg: 'bg-rose-50/40 border-rose-200/80',
+            avatarBg: 'bg-rose-600 text-white'
+          };
+        case '一般':
+          return {
+            badge: 'bg-indigo-100 text-indigo-800 border border-indigo-200',
+            cardBg: 'bg-indigo-50/40 border-indigo-200/80',
+            avatarBg: 'bg-indigo-600 text-white'
+          };
+        case '小学生':
+        default:
+          return {
+            badge: 'bg-sky-100 text-sky-800 border border-sky-200',
+            cardBg: 'bg-sky-50/40 border-sky-200/80',
+            avatarBg: 'bg-ai text-white'
+          };
+      }
+    }
+
     function renderMemberAvatar(member, sizeClass = 'w-8 h-8 rounded-full text-xs') {
       const style = getCategoryStyle(member.category);
       if (member.photo) {
