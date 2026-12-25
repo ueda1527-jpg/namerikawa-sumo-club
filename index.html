@@ -152,8 +152,15 @@
         </div>
       </div>
 
-      <!-- 操作者（自分）選択＆指導者モード切替＆ホーム追加案内 -->
+      <!-- 操作者（自分）選択＆指導者モード切替＆更新通知ベル＆ホーム追加案内 -->
       <div class="flex items-center space-x-1.5 sm:space-x-2 ml-auto">
+        <!-- 更新履歴ベル（指導者モードON時のみ表示） -->
+        <button type="button" id="activityLogBellBtn" onclick="openActivityLogModal()" title="更新履歴・新着通知を確認"
+          class="coach-only hidden relative px-2.5 py-1.5 rounded-xl text-xs font-bold border border-white/25 bg-white/15 hover:bg-white/25 text-white flex items-center space-x-1 cursor-pointer">
+          <i class="fa-solid fa-bell text-amber-300"></i>
+          <span id="activityLogUnreadBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-aka text-white text-[10px] font-black flex items-center justify-center shadow animate-pulse">0</span>
+        </button>
+
         <button type="button" onclick="openModal('pwaInstallModal')" title="スマホのホーム画面にアプリとして追加する方法"
           class="px-2 py-1.5 rounded-xl text-xs font-bold border border-white/20 bg-white/10 hover:bg-white/20 text-sky-100 flex items-center space-x-1 cursor-pointer">
           <i class="fa-solid fa-mobile-screen-button"></i>
@@ -434,7 +441,7 @@
               <span>大会結果（大会ごと）</span>
             </h3>
             <p class="text-[11px] text-slate-500 mt-0.5">
-              登録された各大会の団体戦・個人戦の結果を大会ごとに一覧で確認できます。
+              登録された各大会の団体戦・個人戦の結果（トーナメント／リーグ、予選／決勝、○勝ち・●負け詳細）を大会ごとに確認できます。
             </p>
           </div>
           <div class="flex flex-wrap items-center gap-2">
@@ -817,7 +824,7 @@
   <!-- ==================== モーダル3: 大会の追加・編集 ==================== -->
   <div id="tournamentModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
     <div class="min-h-full flex items-center justify-center p-3 sm:p-5">
-      <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-suna-dark overflow-hidden my-auto">
+      <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-suna-dark overflow-hidden my-auto">
         <div class="p-4 bg-gradient-to-r from-ai-dark via-ai to-ai-light text-white flex items-center justify-between">
           <h3 id="tournamentModalTitle" class="text-base font-black flex items-center space-x-2">
             <i class="fa-solid fa-trophy text-amber-300"></i>
@@ -934,22 +941,38 @@
             </div>
           </div>
 
-          <!-- 大会結果（団体戦・個人戦全員分） -->
-          <div class="p-3.5 rounded-xl bg-suna/80 border border-suna-dark space-y-3">
+          <!-- 大会結果（団体戦・個人戦：総合結果＋詳細取組ログ） -->
+          <div class="p-3.5 rounded-xl bg-suna/80 border border-suna-dark space-y-4">
             <div class="text-xs font-black text-slate-700 flex items-center space-x-1.5">
               <i class="fa-solid fa-medal text-amber-500"></i>
-              <span>大会結果（試合後に記入）</span>
+              <span>大会結果（総合結果 ＋ トーナメント／リーグ・○勝ち／●負け詳細）</span>
             </div>
 
-            <div id="tournamentTeamResultBox">
-              <label for="tournamentTeamResult" class="block text-[11px] font-bold text-slate-600 mb-1">団体戦の結果・戦評</label>
-              <input type="text" id="tournamentTeamResult" placeholder="例：予選リーグ2勝1敗で決勝トーナメント進出、ベスト4"
-                class="w-full px-3 py-2 rounded-xl border border-suna-dark bg-white text-xs focus:outline-none focus:border-ai">
+            <!-- 団体戦 -->
+            <div id="tournamentTeamResultBox" class="space-y-2.5 p-3 rounded-xl bg-white border border-amber-200">
+              <div>
+                <label for="tournamentTeamResult" class="block text-[11px] font-black text-amber-800 mb-1">団体戦 総合結果・戦評</label>
+                <input type="text" id="tournamentTeamResult" placeholder="例：予選リーグ2勝1敗で決勝トーナメント進出、ベスト4"
+                  class="w-full px-3 py-2 rounded-xl border border-suna-dark bg-white text-xs focus:outline-none focus:border-ai">
+              </div>
+
+              <div class="space-y-1.5">
+                <div class="flex items-center justify-between">
+                  <span class="text-[11px] font-black text-slate-700">団体戦 詳細試合（○＝勝ち / ●＝負け）</span>
+                  <button type="button" onclick="addTournamentTeamBoutRow()"
+                    class="px-2.5 py-1 rounded-lg bg-ai text-white text-[10px] font-black hover:opacity-90 flex items-center space-x-1 cursor-pointer">
+                    <i class="fa-solid fa-plus"></i>
+                    <span>試合を追加</span>
+                  </button>
+                </div>
+                <div id="tournamentTeamDetailsInputs" class="space-y-1.5"></div>
+              </div>
             </div>
 
-            <div class="space-y-1.5">
-              <div class="text-[11px] font-bold text-slate-600">個人戦の結果（全員分）</div>
-              <div id="tournamentIndividualResultsInputs" class="space-y-1.5"></div>
+            <!-- 個人戦 -->
+            <div class="space-y-2 p-3 rounded-xl bg-white border border-suna-dark">
+              <div class="text-[11px] font-black text-ai">個人戦の結果（総合結果 ＋ 詳細取組）</div>
+              <div id="tournamentIndividualResultsInputs" class="space-y-2.5"></div>
             </div>
           </div>
 
@@ -1574,6 +1597,16 @@
                 両方
               </button>
             </div>
+            <div class="inline-flex rounded-lg bg-white/15 p-0.5 text-xs font-black" title="大会成績の詳細（トーナメント/リーグ・○●）を含めるか選択">
+              <button type="button" id="pdfDetailBtn-simple" onclick="setPdfIncludeDetails(false)"
+                class="px-2.5 py-1 rounded-md transition cursor-pointer bg-white text-ai">
+                簡易版
+              </button>
+              <button type="button" id="pdfDetailBtn-detail" onclick="setPdfIncludeDetails(true)"
+                class="px-2.5 py-1 rounded-md transition cursor-pointer text-white hover:bg-white/15">
+                詳細版
+              </button>
+            </div>
             <label for="pdfFiscalYearSelect" class="text-xs font-bold text-sky-100 sr-only">対象年度</label>
             <select id="pdfFiscalYearSelect" onchange="renderGeneralMeetingPdfContent()"
               class="px-2.5 py-1.5 rounded-lg bg-white text-ai text-xs font-black focus:outline-none cursor-pointer">
@@ -1591,11 +1624,40 @@
         </div>
 
         <div class="no-print px-4 py-2 bg-amber-50 border-b border-amber-200 text-[11px] text-amber-900">
-          <i class="fa-solid fa-circle-info mr-1"></i>「出欠のみ」「大会成績のみ」を切り替えて別々にPDF保存できます。内容が長い場合は自動で複数ページに分かれます。
+          <i class="fa-solid fa-circle-info mr-1"></i>「簡易版（総合結果のみ）」と「詳細版（トーナメント／リーグ、予選／決勝、○勝ち・●負けの取組詳細込）」を切り替えてPDF保存できます。
         </div>
 
         <!-- 印刷対象エリア -->
         <div id="pdfPrintArea" class="p-4 sm:p-8 bg-white text-slate-800 space-y-6 max-h-[75vh] overflow-y-auto"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== モーダル13: 更新履歴・新着通知（指導者のみ） ==================== -->
+  <div id="activityLogModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="min-h-full flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-suna-dark overflow-hidden my-auto">
+        <div class="p-4 bg-gradient-to-r from-ai-dark via-ai to-ai-light text-white flex items-center justify-between">
+          <h3 class="text-base font-black flex items-center space-x-2">
+            <i class="fa-solid fa-bell text-amber-300"></i>
+            <span>更新履歴（新着お知らせ）</span>
+          </h3>
+          <button type="button" onclick="closeModal('activityLogModal')"
+            class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer" aria-label="閉じる">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span class="text-slate-600 font-bold">誰が・いつ・何を変更したかの履歴（最新50件）</span>
+            <button type="button" onclick="markAllActivityLogsRead()"
+              class="px-3 py-1 rounded-lg bg-ai-pale hover:bg-ai/15 text-ai font-black cursor-pointer">
+              <i class="fa-solid fa-check-double mr-1"></i>すべて既読にする
+            </button>
+          </div>
+          <div id="activityLogListContainer" class="max-h-96 overflow-y-auto border border-suna-dark rounded-xl divide-y divide-slate-100"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -1646,11 +1708,123 @@
     // 出欠一覧：過日（過去の日付）の表示切替
     let showPastAttendance = false;
 
-    // 総会資料PDF出力対象（'attendance' | 'tournaments' | 'both'）
+    // 総会資料PDF出力対象（'attendance' | 'tournaments' | 'both'）＆詳細表示切替
     let currentPdfScope = 'attendance';
+    let pdfIncludeDetails = false;
 
     // PWA インストールプロンプト保持用
     let deferredPwaPrompt = null;
+
+    // 更新履歴の既読日時（端末ごとにlocalStorageで保持）
+    const ACTIVITY_READ_KEY = 'namerikawa_sumo_last_read_log_at';
+    function getLastReadLogTime() {
+      try {
+        return localStorage.getItem(ACTIVITY_READ_KEY) || '';
+      } catch {
+        return '';
+      }
+    }
+    function setLastReadLogTime(isoStr) {
+      try {
+        localStorage.setItem(ACTIVITY_READ_KEY, isoStr);
+      } catch {}
+    }
+
+    function recordActivityLog(category, message) {
+      if (!Array.isArray(appData.activityLogs)) {
+        appData.activityLogs = [];
+      }
+      const actor = appData.members.find((m) => m.id === currentUserId);
+      const actorName = actor ? actor.name : (isCoachMode ? '指導者' : 'メンバー');
+      appData.activityLogs.unshift({
+        id: `log_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        timestamp: new Date().toISOString(),
+        actor: actorName,
+        category: category || '更新',
+        message: message || ''
+      });
+      if (appData.activityLogs.length > 50) {
+        appData.activityLogs = appData.activityLogs.slice(0, 50);
+      }
+    }
+
+    function formatLogTimestamp(isoStr) {
+      if (!isoStr) return '';
+      const dt = new Date(isoStr);
+      if (Number.isNaN(dt.getTime())) return '';
+      return `${dt.getMonth() + 1}/${dt.getDate()} ${String(dt.getHours()).padStart(2, '0')}:${String(dt.getMinutes()).padStart(2, '0')}`;
+    }
+
+    function updateActivityLogBadge() {
+      const badge = document.getElementById('activityLogUnreadBadge');
+      if (!badge) return;
+      const logs = Array.isArray(appData.activityLogs) ? appData.activityLogs : [];
+      const lastRead = getLastReadLogTime();
+      const unreadCount = lastRead
+        ? logs.filter((l) => l.timestamp && l.timestamp > lastRead).length
+        : logs.length;
+
+      if (isCoachMode && unreadCount > 0) {
+        badge.textContent = unreadCount > 99 ? '99+' : String(unreadCount);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function openActivityLogModal() {
+      if (!isCoachMode) {
+        showToast('更新履歴の確認は指導者モードON時のみ可能です');
+        return;
+      }
+      renderActivityLogList();
+      openModal('activityLogModal');
+    }
+
+    function renderActivityLogList() {
+      const container = document.getElementById('activityLogListContainer');
+      if (!container) return;
+      const logs = Array.isArray(appData.activityLogs) ? appData.activityLogs : [];
+      const lastRead = getLastReadLogTime();
+
+      if (logs.length === 0) {
+        container.innerHTML = `<div class="p-6 text-center text-xs text-slate-400">まだ更新履歴はありません。</div>`;
+        return;
+      }
+
+      container.innerHTML = logs.map((l) => {
+        const isUnread = !lastRead || (l.timestamp && l.timestamp > lastRead);
+        const badgeCls = l.category === '出欠'
+          ? 'bg-midori-light text-midori'
+          : l.category === '大会'
+            ? 'bg-aka-light text-aka'
+            : l.category === '体格'
+              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+              : 'bg-ai-pale text-ai';
+        return `
+          <div class="p-3 flex items-start justify-between gap-2 ${isUnread ? 'bg-amber-50/50' : 'bg-white'}">
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex flex-wrap items-center gap-1.5">
+                ${isUnread ? '<span class="px-1.5 py-0.5 rounded bg-aka text-white text-[9px] font-black">NEW</span>' : ''}
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-black ${badgeCls}">${escapeHtml(l.category || '更新')}</span>
+                <span class="text-[11px] font-bold text-slate-500">${escapeHtml(formatLogTimestamp(l.timestamp))}</span>
+                <span class="text-[11px] font-black text-ai">${escapeHtml(l.actor || '')}</span>
+              </div>
+              <div class="text-xs font-bold text-slate-800 break-words">${escapeHtml(l.message || '')}</div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function markAllActivityLogsRead() {
+      const logs = Array.isArray(appData.activityLogs) ? appData.activityLogs : [];
+      const latestTs = logs.length > 0 && logs[0].timestamp ? logs[0].timestamp : new Date().toISOString();
+      setLastReadLogTime(latestTs);
+      updateActivityLogBadge();
+      renderActivityLogList();
+      showToast('更新履歴をすべて既読にしました');
+    }
 
     function buildDefaultData() {
       const y = todayObj.getFullYear();
@@ -1664,6 +1838,7 @@
       return {
         coachPassword: DEFAULT_COACH_PASSWORD,
         clubLogo: '',
+        activityLogs: [],
         members: [
           {
             id: 'm1', name: '滑川 健太', category: '小学生', gender: '男子', grade: '小6', birthDate: `${y - 12}-06-15`, height: '152', weight: '48', photo: '',
@@ -1739,7 +1914,9 @@
               m6: 'wish'
             },
             teamResult: '',
-            individualResults: {}
+            teamResultDetails: [],
+            individualResults: {},
+            individualResultDetails: {}
           }
         ],
         attendance: {
@@ -1835,6 +2012,7 @@
               appData = {
                 coachPassword: data.coachPassword || DEFAULT_COACH_PASSWORD,
                 clubLogo: data.clubLogo || '',
+                activityLogs: Array.isArray(data.activityLogs) ? data.activityLogs : [],
                 members,
                 practices: Array.isArray(data.practices) ? data.practices : [],
                 events: Array.isArray(data.events) ? data.events : [],
@@ -1869,6 +2047,7 @@
         const cleanPayload = JSON.parse(JSON.stringify({
           coachPassword: appData.coachPassword || DEFAULT_COACH_PASSWORD,
           clubLogo: appData.clubLogo || '',
+          activityLogs: appData.activityLogs || [],
           members: appData.members || [],
           practices: appData.practices || [],
           events: appData.events || [],
@@ -2600,6 +2779,7 @@
         else el.classList.add('hidden');
       });
       updateLogoEditPermissionUI();
+      updateActivityLogBadge();
     }
 
     function updateTabLockUI() {
@@ -2657,6 +2837,10 @@
       if (bodyModal && !bodyModal.classList.contains('hidden')) {
         const mid = document.getElementById('bodyRecordMemberId').value;
         if (mid) renderBodyRecordModal(mid);
+      }
+      const logModal = document.getElementById('activityLogModal');
+      if (logModal && !logModal.classList.contains('hidden')) {
+        renderActivityLogList();
       }
     }
 
@@ -3009,6 +3193,7 @@
         targetList.push(payload);
       }
 
+      recordActivityLog('日程', `${formatSlashMonthDayWeek(payload.date)}「${payload.title}」を${id ? '更新' : '追加'}しました`);
       await saveData();
       closeModal('scheduleModal');
       renderAll();
@@ -3287,9 +3472,20 @@
       if (!appData.attendance[targetKey]) appData.attendance[targetKey] = {};
       const current = appData.attendance[targetKey][memberId] || 'unanswered';
       const nextIdx = (ATTENDANCE_STATUS_ORDER.indexOf(current) + 1) % ATTENDANCE_STATUS_ORDER.length;
-      appData.attendance[targetKey][memberId] = ATTENDANCE_STATUS_ORDER[nextIdx];
+      const nextStatus = ATTENDANCE_STATUS_ORDER[nextIdx];
+      appData.attendance[targetKey][memberId] = nextStatus;
+
+      const targetMember = appData.members.find((m) => m.id === memberId);
+      const targetInfo = getAllAttendanceTargets().find((t) => t.key === targetKey);
+      const badge = getAttendanceBadgeConfig(nextStatus);
+      recordActivityLog(
+        '出欠',
+        `${targetInfo ? formatSlashMonthDayWeek(targetInfo.date) + ' ' + targetInfo.title : '予定'}：${targetMember ? targetMember.name : ''} を「${badge.symbol}${badge.label}」に変更`
+      );
+
       renderAttendanceSection();
       renderAttendanceSheet();
+      updateActivityLogBadge();
       await saveData();
     }
 
@@ -3488,6 +3684,8 @@
 
     // ==================== 6. 大会管理・出場希望一覧・オーダー・結果 ====================
     const TOURNAMENT_ENTRY_ORDER = ['wish', 'maybe', 'decline', 'unanswered'];
+    const BOUT_STAGE_OPTIONS = ['予選リーグ', '予選トーナメント', '決勝リーグ', '決勝トーナメント', 'トーナメント', 'リーグ', '順位決定戦'];
+    const BOUT_FORMAT_OPTIONS = ['トーナメント', 'リーグ'];
 
     function getTeamPositionLabels(teamSize) {
       return Number(teamSize) === 5
@@ -3508,6 +3706,84 @@
       }
     }
 
+    function getBoutWinLossBadge(result) {
+      if (result === 'win') {
+        return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-midori text-white text-[11px] font-black shrink-0" title="勝ち">○</span>`;
+      }
+      if (result === 'loss') {
+        return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-aka text-white text-[11px] font-black shrink-0" title="負け">●</span>`;
+      }
+      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black shrink-0">-</span>`;
+    }
+
+    function renderBoutDetailRowEditor(containerId, bout = {}) {
+      const stageOpts = BOUT_STAGE_OPTIONS.map((s) => `<option value="${escapeHtml(s)}" ${(bout.stage || '予選リーグ') === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
+      const formatOpts = BOUT_FORMAT_OPTIONS.map((f) => `<option value="${escapeHtml(f)}" ${(bout.format || 'リーグ') === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('');
+      const resVal = bout.result || 'win';
+      const row = document.createElement('div');
+      row.className = 'bout-detail-row flex flex-wrap items-center gap-1.5 p-1.5 rounded-lg bg-suna/60 border border-suna-dark';
+      row.innerHTML = `
+        <select class="bout-stage px-1.5 py-1 rounded border border-suna-dark bg-white text-[10px] font-bold">
+          ${stageOpts}
+        </select>
+        <select class="bout-format px-1.5 py-1 rounded border border-suna-dark bg-white text-[10px] font-bold">
+          ${formatOpts}
+        </select>
+        <input type="text" class="bout-opponent flex-1 min-w-[90px] px-2 py-1 rounded border border-suna-dark bg-white text-[11px]"
+          placeholder="対戦相手 / チーム名" value="${escapeHtml(bout.opponent || '')}">
+        <select class="bout-result px-1.5 py-1 rounded border border-suna-dark bg-white text-[11px] font-black ${resVal === 'win' ? 'text-midori' : 'text-aka'}">
+          <option value="win" ${resVal === 'win' ? 'selected' : ''}>○ 勝ち</option>
+          <option value="loss" ${resVal === 'loss' ? 'selected' : ''}>● 負け</option>
+        </select>
+        <input type="text" class="bout-note w-24 sm:w-32 px-2 py-1 rounded border border-suna-dark bg-white text-[10px]"
+          placeholder="決まり手/スコア" value="${escapeHtml(bout.note || '')}">
+        <button type="button" onclick="this.closest('.bout-detail-row').remove()"
+          class="w-6 h-6 rounded bg-aka-light text-aka hover:opacity-80 flex items-center justify-center shrink-0 cursor-pointer" title="削除">
+          <i class="fa-solid fa-xmark text-[10px]"></i>
+        </button>
+      `;
+      const container = document.getElementById(containerId);
+      if (container) container.appendChild(row);
+    }
+
+    function addTournamentTeamBoutRow(bout = null) {
+      renderBoutDetailRowEditor('tournamentTeamDetailsInputs', bout || { stage: '予選リーグ', format: 'リーグ', result: 'win' });
+    }
+
+    function addTournamentIndBoutRow(memberId, bout = null) {
+      renderBoutDetailRowEditor(`indBoutContainer-${memberId}`, bout || { stage: 'トーナメント', format: 'トーナメント', result: 'win' });
+    }
+
+    function collectBoutRowsFromContainer(containerId) {
+      const container = document.getElementById(containerId);
+      if (!container) return [];
+      const rows = Array.from(container.querySelectorAll('.bout-detail-row'));
+      return rows.map((row) => ({
+        stage: row.querySelector('.bout-stage')?.value || '',
+        format: row.querySelector('.bout-format')?.value || '',
+        opponent: row.querySelector('.bout-opponent')?.value.trim() || '',
+        result: row.querySelector('.bout-result')?.value || 'win',
+        note: row.querySelector('.bout-note')?.value.trim() || ''
+      })).filter((b) => b.opponent || b.note || b.stage);
+    }
+
+    function renderBoutDetailListHtml(details = []) {
+      if (!Array.isArray(details) || details.length === 0) return '';
+      return `
+        <div class="mt-1.5 space-y-1">
+          ${details.map((b) => `
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] px-2 py-1 rounded bg-white/90 border border-slate-200">
+              ${getBoutWinLossBadge(b.result)}
+              <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[9px] font-black">${escapeHtml(b.stage || b.format || '')}</span>
+              ${b.format && b.stage && !b.stage.includes(b.format) ? `<span class="text-[9px] text-slate-500 font-bold">(${escapeHtml(b.format)})</span>` : ''}
+              <span class="font-bold text-slate-800">${escapeHtml(b.opponent ? `vs ${b.opponent}` : '')}</span>
+              ${b.note ? `<span class="text-slate-500 ml-auto text-[10px]">${escapeHtml(b.note)}</span>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
     async function cycleTournamentEntry(tournamentId, memberId) {
       if (!canEditMemberRecord(memberId)) {
         showToast('右上の操作者（自分）を選択すると回答できます');
@@ -3518,8 +3794,18 @@
       if (!t.entries) t.entries = {};
       const current = t.entries[memberId] || 'unanswered';
       const nextIdx = (TOURNAMENT_ENTRY_ORDER.indexOf(current) + 1) % TOURNAMENT_ENTRY_ORDER.length;
-      t.entries[memberId] = TOURNAMENT_ENTRY_ORDER[nextIdx];
+      const nextStatus = TOURNAMENT_ENTRY_ORDER[nextIdx];
+      t.entries[memberId] = nextStatus;
+
+      const targetMember = appData.members.find((m) => m.id === memberId);
+      const badge = getTournamentEntryBadgeConfig(nextStatus);
+      recordActivityLog(
+        '大会',
+        `「${t.name}」：${targetMember ? targetMember.name : ''} が「${badge.label}」に回答変更`
+      );
+
       renderTournaments();
+      updateActivityLogBadge();
       await saveData();
     }
 
@@ -3654,21 +3940,27 @@
 
       container.innerHTML = sorted.map((t) => {
         const indResults = t.individualResults || {};
-        const indEntries = getSortedMembersWithIndices()
-          .map(({ member: m }) => [m.id, indResults[m.id]])
-          .filter(([_, val]) => String(val || '').trim() !== '');
-        const hasAnyResult = (t.hasTeam && t.teamResult) || indEntries.length > 0;
+        const indDetailsMap = t.individualResultDetails || {};
+        const teamDetails = Array.isArray(t.teamResultDetails) ? t.teamResultDetails : [];
 
-        const indListHtml = indEntries.map(([mid, res]) => {
+        const indEntries = getSortedMembersWithIndices()
+          .map(({ member: m }) => [m.id, indResults[m.id], indDetailsMap[m.id] || []])
+          .filter(([_, val, det]) => String(val || '').trim() !== '' || (Array.isArray(det) && det.length > 0));
+        const hasAnyResult = (t.hasTeam && (t.teamResult || teamDetails.length > 0)) || indEntries.length > 0;
+
+        const indListHtml = indEntries.map(([mid, res, det]) => {
           const m = appData.members.find((mem) => mem.id === mid);
           if (!m) return '';
           return `
-            <div class="flex items-center justify-between text-xs py-1.5 border-b border-amber-200/60 last:border-0">
-              <div class="flex items-center space-x-1.5 min-w-0">
-                <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${getCategoryStyle(m.category).badge}">${escapeHtml(m.category)}</span>
-                <span class="font-bold text-slate-800 truncate">${escapeHtml(m.name)}</span>
+            <div class="py-1.5 border-b border-amber-200/60 last:border-0">
+              <div class="flex items-center justify-between text-xs">
+                <div class="flex items-center space-x-1.5 min-w-0">
+                  <span class="px-1.5 py-0.5 rounded text-[9px] font-black ${getCategoryStyle(m.category).badge}">${escapeHtml(m.category)}</span>
+                  <span class="font-bold text-slate-800 truncate">${escapeHtml(m.name)}</span>
+                </div>
+                <span class="font-black text-amber-800 shrink-0 ml-2">${escapeHtml(res || '')}</span>
               </div>
-              <span class="font-black text-amber-800 shrink-0 ml-2">${escapeHtml(res)}</span>
+              ${renderBoutDetailListHtml(det)}
             </div>
           `;
         }).join('');
@@ -3689,10 +3981,13 @@
             </div>
 
             ${hasAnyResult ? `
-              ${t.hasTeam && t.teamResult ? `
+              ${t.hasTeam && (t.teamResult || teamDetails.length > 0) ? `
                 <div class="p-2 rounded-lg bg-white border border-amber-200 text-xs font-bold text-slate-800">
-                  <span class="px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900 text-[10px] font-black mr-1.5">団体戦</span>
-                  ${escapeHtml(t.teamResult)}
+                  <div>
+                    <span class="px-1.5 py-0.5 rounded bg-amber-200/70 text-amber-900 text-[10px] font-black mr-1.5">団体戦</span>
+                    ${escapeHtml(t.teamResult || '')}
+                  </div>
+                  ${renderBoutDetailListHtml(teamDetails)}
                 </div>
               ` : ''}
               ${indListHtml ? `
@@ -3811,7 +4106,9 @@
       const genderCbs = document.querySelectorAll('.tournament-gender-cb');
 
       let currentLineup = [];
+      let currentTeamDetails = [];
       let currentIndResults = {};
+      let currentIndDetails = {};
 
       if (tournamentId) {
         const t = appData.tournaments.find((item) => item.id === tournamentId);
@@ -3835,7 +4132,9 @@
         document.getElementById('tournamentTeamSize').value = String(t.teamSize || 3);
         document.getElementById('tournamentTeamResult').value = t.teamResult || '';
         currentLineup = Array.isArray(t.lineup) ? t.lineup : [];
+        currentTeamDetails = Array.isArray(t.teamResultDetails) ? t.teamResultDetails : [];
         currentIndResults = t.individualResults || {};
+        currentIndDetails = t.individualResultDetails || {};
       } else {
         titleEl.innerHTML = '<i class="fa-solid fa-trophy text-amber-300"></i><span>大会を追加</span>';
         document.getElementById('tournamentName').value = '';
@@ -3856,8 +4155,14 @@
         document.getElementById('tournamentTeamResult').value = '';
       }
 
+      const teamDetContainer = document.getElementById('tournamentTeamDetailsInputs');
+      if (teamDetContainer) {
+        teamDetContainer.innerHTML = '';
+        currentTeamDetails.forEach((b) => addTournamentTeamBoutRow(b));
+      }
+
       toggleTournamentTeamSection(currentLineup);
-      renderTournamentIndividualResultInputs(currentIndResults);
+      renderTournamentIndividualResultInputs(currentIndResults, currentIndDetails);
       openModal('tournamentModal');
     }
 
@@ -3915,18 +4220,31 @@
       }).join('');
     }
 
-    function renderTournamentIndividualResultInputs(indResults = {}) {
+    function renderTournamentIndividualResultInputs(indResults = {}, indDetailsMap = {}) {
       const container = document.getElementById('tournamentIndividualResultsInputs');
       if (!container) return;
 
-      container.innerHTML = appData.members.map((m) => `
-        <div class="flex items-center space-x-2">
-          <span class="w-28 sm:w-36 text-xs font-bold text-slate-700 truncate shrink-0">${escapeHtml(m.name)}</span>
-          <input type="text" data-member-id="${m.id}" value="${escapeHtml(indResults[m.id] || '')}"
-            placeholder="例：優勝 / 3位 / 2回戦敗退"
-            class="tournament-ind-result-input flex-1 px-2.5 py-1.5 rounded-lg border border-suna-dark bg-white text-xs focus:outline-none focus:border-ai">
+      const sortedMembers = getSortedMembersWithIndices().map((x) => x.member);
+      container.innerHTML = sortedMembers.map((m) => `
+        <div class="p-2 rounded-xl bg-suna/40 border border-suna-dark space-y-1.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="w-28 sm:w-32 text-xs font-black text-slate-800 truncate shrink-0">${escapeHtml(m.name)}</span>
+            <input type="text" data-member-id="${m.id}" value="${escapeHtml(indResults[m.id] || '')}"
+              placeholder="総合結果（例：優勝 / 3位 / 2回戦敗退）"
+              class="tournament-ind-result-input flex-1 min-w-[140px] px-2.5 py-1.5 rounded-lg border border-suna-dark bg-white text-xs focus:outline-none focus:border-ai">
+            <button type="button" onclick="addTournamentIndBoutRow('${m.id}')"
+              class="px-2 py-1 rounded-lg bg-ai-pale text-ai hover:bg-ai/15 text-[10px] font-black shrink-0 cursor-pointer">
+              <i class="fa-solid fa-plus mr-0.5"></i>取組詳細
+            </button>
+          </div>
+          <div id="indBoutContainer-${m.id}" class="space-y-1"></div>
         </div>
       `).join('');
+
+      sortedMembers.forEach((m) => {
+        const list = Array.isArray(indDetailsMap[m.id]) ? indDetailsMap[m.id] : [];
+        list.forEach((b) => addTournamentIndBoutRow(m.id, b));
+      });
     }
 
     async function handleSaveTournament(e) {
@@ -3941,11 +4259,18 @@
         ? Array.from(document.querySelectorAll('.tournament-lineup-select')).map((s) => s.value)
         : [];
 
+      const teamResultDetails = hasTeam ? collectBoutRowsFromContainer('tournamentTeamDetailsInputs') : [];
+
       const individualResults = {};
+      const individualResultDetails = {};
       document.querySelectorAll('.tournament-ind-result-input').forEach((input) => {
         const mid = input.getAttribute('data-member-id');
         const val = input.value.trim();
         if (mid && val) individualResults[mid] = val;
+        if (mid) {
+          const bouts = collectBoutRowsFromContainer(`indBoutContainer-${mid}`);
+          if (bouts.length > 0) individualResultDetails[mid] = bouts;
+        }
       });
 
       const prevTournament = id ? appData.tournaments.find((t) => t.id === id) : null;
@@ -3965,7 +4290,9 @@
         lineup,
         entries: prevTournament ? (prevTournament.entries || {}) : {},
         teamResult: hasTeam ? document.getElementById('tournamentTeamResult').value.trim() : '',
-        individualResults
+        teamResultDetails,
+        individualResults,
+        individualResultDetails
       };
 
       if (id) {
@@ -3975,6 +4302,7 @@
         appData.tournaments.push(payload);
       }
 
+      recordActivityLog('大会', `大会「${payload.name}」の情報を${id ? '更新（結果詳細込）' : '追加'}しました`);
       await saveData();
       closeModal('tournamentModal');
       renderAll();
@@ -4797,11 +5125,16 @@
       }
 
       ensureMemberBodyHistory(m);
+      recordActivityLog(
+        '体格',
+        `${m.name} の計測記録（${formatSlashMonthDayWeek(dateVal)}：${heightVal || '-'}cm / ${weightVal || '-'}kg）を${recordId ? '修正' : '登録'}`
+      );
       await saveData();
       resetBodyRecordForm();
       renderBodyRecordModal(memberId);
       renderMembers();
       renderAllMembersGrowthChart();
+      updateActivityLogBadge();
       showToast('身長・体重の記録を保存しました');
     }
 
@@ -5380,7 +5713,7 @@
       }
     }
 
-    // ==================== 7E. 総会資料PDFプレビュー・出力（出欠・大会成績の分割＆複数ページ対応） ====================
+    // ==================== 7E. 総会資料PDFプレビュー・出力（出欠・大会成績の分割＆簡易/詳細切替対応） ====================
     function getFiscalYearFromDateStr(dateStr) {
       if (!dateStr) return todayObj.getFullYear();
       const parts = dateStr.split('-').map(Number);
@@ -5408,10 +5741,28 @@
           btn.className = 'px-2.5 py-1 rounded-md transition cursor-pointer text-white hover:bg-white/15';
         }
       });
+
+      const sBtn = document.getElementById('pdfDetailBtn-simple');
+      const dBtn = document.getElementById('pdfDetailBtn-detail');
+      if (sBtn && dBtn) {
+        if (pdfIncludeDetails) {
+          dBtn.className = 'px-2.5 py-1 rounded-md transition cursor-pointer bg-white text-ai shadow-2xs';
+          sBtn.className = 'px-2.5 py-1 rounded-md transition cursor-pointer text-white hover:bg-white/15';
+        } else {
+          sBtn.className = 'px-2.5 py-1 rounded-md transition cursor-pointer bg-white text-ai shadow-2xs';
+          dBtn.className = 'px-2.5 py-1 rounded-md transition cursor-pointer text-white hover:bg-white/15';
+        }
+      }
     }
 
     function setPdfScope(scope) {
       currentPdfScope = scope || 'attendance';
+      updatePdfScopeButtonsUI();
+      renderGeneralMeetingPdfContent();
+    }
+
+    function setPdfIncludeDetails(include) {
+      pdfIncludeDetails = Boolean(include);
       updatePdfScopeButtonsUI();
       renderGeneralMeetingPdfContent();
     }
@@ -5460,8 +5811,9 @@
       const docTitle = currentPdfScope === 'attendance'
         ? `${fyWareki}度 出欠集計報告書`
         : currentPdfScope === 'tournaments'
-          ? `${fyWareki}度 大会成績報告書`
+          ? `${fyWareki}度 大会成績報告書${pdfIncludeDetails ? '（詳細版）' : ''}`
           : `${fyWareki}度 活動・出欠・大会成績報告書`;
+
       const attRowsHtml = sortedMembers.map((m) => {
         let pPresent = 0, pLate = 0, pAbsent = 0;
         fyPractices.forEach((p) => {
@@ -5485,14 +5837,21 @@
         `;
       }).join('');
 
-      // 大会結果ブロック（pdf-cardで途中改ページを防止）
       const tournamentBlocksHtml = fyTournaments.length === 0
         ? `<div class="p-4 text-center text-xs text-slate-500 border border-slate-300 rounded-lg">${fyWareki}度の大会データはありません。</div>`
         : fyTournaments.map((t) => {
             const indResults = t.individualResults || {};
+            const indDetailsMap = t.individualResultDetails || {};
+            const teamDetails = Array.isArray(t.teamResultDetails) ? t.teamResultDetails : [];
+
             const indRows = sortedMembers
-              .map((m) => ({ member: m, result: String(indResults[m.id] || '').trim() }))
-              .filter((x) => x.result !== '');
+              .map((m) => ({
+                member: m,
+                result: String(indResults[m.id] || '').trim(),
+                details: Array.isArray(indDetailsMap[m.id]) ? indDetailsMap[m.id] : []
+              }))
+              .filter((x) => x.result !== '' || (pdfIncludeDetails && x.details.length > 0));
+
             return `
               <div class="pdf-card border border-slate-300 rounded-lg overflow-hidden mb-3">
                 <div class="bg-slate-100 px-3 py-2 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300">
@@ -5507,16 +5866,20 @@
                     <div>
                       <span class="font-black text-slate-700 mr-1.5">【団体戦】</span>
                       <span>${escapeHtml(t.teamResult || '結果未登録')}</span>
+                      ${pdfIncludeDetails ? renderBoutDetailListHtml(teamDetails) : ''}
                     </div>
                   ` : ''}
                   <div>
                     <div class="font-black text-slate-700 mb-1">【個人戦】</div>
                     ${indRows.length > 0 ? `
-                      <div class="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                      <div class="${pdfIncludeDetails ? 'space-y-1.5' : 'grid grid-cols-1 sm:grid-cols-2 gap-1'}">
                         ${indRows.map((x) => `
-                          <div class="flex items-center justify-between px-2 py-1 bg-slate-50 rounded border border-slate-200">
-                            <span class="font-bold">${escapeHtml(x.member.name)}<span class="text-[10px] text-slate-500 ml-1">(${escapeHtml(getDisplayGrade(x.member) || x.member.category)})</span></span>
-                            <span class="font-black text-slate-900">${escapeHtml(x.result)}</span>
+                          <div class="px-2 py-1 bg-slate-50 rounded border border-slate-200">
+                            <div class="flex items-center justify-between">
+                              <span class="font-bold">${escapeHtml(x.member.name)}<span class="text-[10px] text-slate-500 ml-1">(${escapeHtml(getDisplayGrade(x.member) || x.member.category)})</span></span>
+                              <span class="font-black text-slate-900">${escapeHtml(x.result)}</span>
+                            </div>
+                            ${pdfIncludeDetails ? renderBoutDetailListHtml(x.details) : ''}
                           </div>
                         `).join('')}
                       </div>
@@ -5634,6 +5997,8 @@
       openTournamentModal,
       toggleTournamentTeamSection,
       renderTournamentLineupInputs,
+      addTournamentTeamBoutRow,
+      addTournamentIndBoutRow,
       handleSaveTournament,
       deleteTournament,
       handleMemberSortChange,
@@ -5666,9 +6031,12 @@
       confirmImportMembers,
       openGeneralMeetingPdfModal,
       setPdfScope,
+      setPdfIncludeDetails,
       renderGeneralMeetingPdfContent,
       triggerGeneralMeetingPdfPrint,
-      triggerPwaInstallPrompt
+      triggerPwaInstallPrompt,
+      openActivityLogModal,
+      markAllActivityLogsRead
     });
 
     window.addEventListener('DOMContentLoaded', () => {
