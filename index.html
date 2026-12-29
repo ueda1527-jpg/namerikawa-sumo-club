@@ -125,6 +125,70 @@
 </head>
 <body class="min-h-screen flex flex-col font-sans pb-16">
 
+  <!-- ==================== 起動時ログイン画面（オーバーレイ） ==================== -->
+  <div id="loginScreenOverlay" class="fixed inset-0 z-50 bg-gradient-to-br from-ai-dark via-ai to-ai-light flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-white/20 overflow-hidden my-auto">
+      <div class="px-6 pt-7 pb-5 bg-gradient-to-b from-ai-pale/70 to-white text-center space-y-2.5">
+        <div class="w-16 h-16 mx-auto rounded-2xl bg-ai text-amber-300 flex items-center justify-center shadow-lg border-2 border-white overflow-hidden">
+          <img id="loginClubLogoImg" src="" alt="クラブロゴ" class="hidden w-full h-full object-cover">
+          <i id="loginClubLogoDefault" class="fa-solid fa-torii-gate text-3xl"></i>
+        </div>
+        <div>
+          <h1 class="text-xl font-black text-ai tracking-tight">滑川相撲クラブ</h1>
+          <p class="text-xs font-bold text-slate-500 mt-0.5">日程・出欠・大会・体格成長管理アプリ</p>
+        </div>
+      </div>
+
+      <form onsubmit="handleLoginScreenSubmit(event)" class="px-6 pb-6 pt-2 space-y-4">
+        <div>
+          <label for="loginMemberSelect" class="block text-xs font-black text-slate-700 mb-1.5">
+            <i class="fa-solid fa-user mr-1 text-ai"></i>名前を選択
+          </label>
+          <select id="loginMemberSelect" required
+            class="w-full px-3.5 py-2.5 rounded-xl border border-suna-dark bg-suna/30 text-sm font-bold text-slate-800 focus:outline-none focus:border-ai focus:bg-white cursor-pointer">
+            <option value="">-- 名前を選んでください --</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="loginPasswordInput" class="block text-xs font-black text-slate-700 mb-1.5">
+            <i class="fa-solid fa-lock mr-1 text-ai"></i>パスワード
+          </label>
+          <div class="relative">
+            <input type="password" id="loginPasswordInput" required autocomplete="current-password" placeholder="パスワードを入力"
+              class="w-full pl-3.5 pr-10 py-2.5 rounded-xl border border-suna-dark bg-suna/30 text-sm font-bold text-slate-800 focus:outline-none focus:border-ai focus:bg-white">
+            <button type="button" onclick="toggleCoachPasswordVisibility('loginPasswordInput', this)"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1 cursor-pointer" aria-label="表示切替">
+              <i class="fa-regular fa-eye text-xs"></i>
+            </button>
+          </div>
+          <p id="loginScreenErrorMsg" class="hidden text-xs font-bold text-aka mt-1.5">
+            <i class="fa-solid fa-circle-exclamation mr-1"></i>名前またはパスワードが正しくありません
+          </p>
+          <p class="text-[10px] text-slate-400 mt-1.5">
+            ※初期パスワード：<strong class="text-slate-600">sumo2026</strong>（指導者の方はログイン後に指導者モードがONになります）
+          </p>
+        </div>
+
+        <button type="submit"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-ai to-ai-light text-white text-sm font-black shadow-md hover:opacity-95 transition cursor-pointer">
+          <i class="fa-solid fa-right-to-bracket mr-1.5"></i>ログインしてはじめる
+        </button>
+
+        <div class="relative flex items-center py-0.5">
+          <div class="flex-grow border-t border-suna-dark"></div>
+          <span class="px-2 text-[10px] font-bold text-slate-400">または</span>
+          <div class="flex-grow border-t border-suna-dark"></div>
+        </div>
+
+        <button type="button" onclick="enterAsGuestFromLogin()"
+          class="w-full py-2.5 rounded-xl bg-suna hover:bg-suna-dark text-slate-700 text-xs font-black transition cursor-pointer">
+          <i class="fa-regular fa-calendar-days mr-1.5 text-ai"></i>ログインせずに日程だけ見る
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- ==================== ヘッダー ==================== -->
   <header class="bg-gradient-to-r from-ai-dark via-ai to-ai-light text-white shadow-md sticky top-0 z-30">
     <div class="max-w-5xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -152,13 +216,19 @@
         </div>
       </div>
 
-      <!-- 操作者（自分）選択＆指導者モード切替＆更新通知ベル＆ホーム追加案内 -->
+      <!-- 操作者（自分）選択＆指導者モード切替＆更新通知ベル＆使い方＆ホーム追加案内 -->
       <div class="flex items-center space-x-1.5 sm:space-x-2 ml-auto">
         <!-- 更新履歴ベル（指導者モードON時のみ表示） -->
         <button type="button" id="activityLogBellBtn" onclick="openActivityLogModal()" title="更新履歴・新着通知を確認"
           class="coach-only hidden relative px-2.5 py-1.5 rounded-xl text-xs font-bold border border-white/25 bg-white/15 hover:bg-white/25 text-white flex items-center space-x-1 cursor-pointer">
           <i class="fa-solid fa-bell text-amber-300"></i>
           <span id="activityLogUnreadBadge" class="hidden absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-aka text-white text-[10px] font-black flex items-center justify-center shadow animate-pulse">0</span>
+        </button>
+
+        <button type="button" onclick="openModal('appTipsModal')" title="アプリの使い方・できること"
+          class="px-2 py-1.5 rounded-xl text-xs font-bold border border-white/20 bg-white/10 hover:bg-white/20 text-sky-100 flex items-center space-x-1 cursor-pointer">
+          <i class="fa-solid fa-circle-question text-amber-200"></i>
+          <span class="hidden md:inline">使い方</span>
         </button>
 
         <button type="button" onclick="openModal('pwaInstallModal')" title="スマホのホーム画面にアプリとして追加する方法"
@@ -523,7 +593,7 @@
             <span>クラブ員・指導者名簿</span>
           </h2>
           <p class="text-[11px] text-slate-500 mt-0.5">
-            体格ボタンをタップすると<strong>身長・体重の推移グラフと記録</strong>を確認できます（小中学生の学年は生年月日から自動計算されます）。
+            体格ボタンをタップすると<strong>身長・体重の推移グラフと記録</strong>を確認できます（小中学生の学年は生年月日から自動計算／年間勝敗は本人・指導者のみ表示）。
           </p>
         </div>
         <button type="button" onclick="openMemberModal()"
@@ -1662,6 +1732,105 @@
     </div>
   </div>
 
+  <!-- ==================== モーダル14: 使い方・できること（TIPS） ==================== -->
+  <div id="appTipsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs overflow-y-auto">
+    <div class="min-h-full flex items-center justify-center p-3 sm:p-5">
+      <div class="bg-white rounded-2xl max-w-2xl w-full shadow-2xl border border-suna-dark overflow-hidden my-auto">
+        <div class="p-4 bg-gradient-to-r from-ai-dark via-ai to-ai-light text-white flex items-center justify-between">
+          <h3 class="text-base font-black flex items-center space-x-2">
+            <i class="fa-solid fa-lightbulb text-amber-300"></i>
+            <span>アプリの使い方・できること（TIPS）</span>
+          </h3>
+          <button type="button" onclick="closeModal('appTipsModal')"
+            class="w-8 h-8 rounded-lg bg-white/15 hover:bg-white/25 flex items-center justify-center cursor-pointer" aria-label="閉じる">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+
+        <div class="p-4 sm:p-5 space-y-4 text-xs text-slate-700 max-h-[75vh] overflow-y-auto">
+          <p class="leading-relaxed bg-suna/70 p-3 rounded-xl border border-suna-dark">
+            まずは画面右上の<strong>「操作者（自分）」プルダウン</strong>から自分の名前を選んでください（初期パスワード：<strong class="text-ai">sumo2026</strong>）。名前を選ぶと「出欠」「大会」「名簿」のすべての機能が利用できます。
+          </p>
+
+          <!-- 一般・保護者・選手ができること -->
+          <div class="rounded-xl border border-sky-200 overflow-hidden">
+            <div class="bg-sky-50 px-3.5 py-2 font-black text-ai flex items-center space-x-2 border-b border-sky-200">
+              <i class="fa-solid fa-users text-sky-600"></i>
+              <span>一般・保護者・選手ができること</span>
+            </div>
+            <ul class="p-3.5 space-y-2 leading-relaxed">
+              <li class="flex items-start space-x-2">
+                <i class="fa-regular fa-calendar-days text-ai mt-0.5 shrink-0"></i>
+                <div><strong>日程の確認：</strong>カレンダー（日本の祝日対応）や一覧から、次の稽古・行事・大会の日時や場所を確認できます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-clipboard-check text-midori mt-0.5 shrink-0"></i>
+                <div><strong>自分の出欠入力：</strong>出欠表の自分の行のマスをタップして、<strong>○出席 / △遅刻・早退 / ×欠席 / －未定</strong>を切り替えられます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-trophy text-aka mt-0.5 shrink-0"></i>
+                <div><strong>大会の出場希望・結果確認：</strong>一覧表から<strong>希：出場希望 / 検：検討中 / 不：不参加</strong>を回答でき、試合結果や団体戦オーダーも確認できます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-chart-line text-amber-600 mt-0.5 shrink-0"></i>
+                <div><strong>身長・体重の記録と成長グラフ：</strong>名簿の体格ボタンから、自分の身長・体重の記録・修正と、みんなの成長グラフの確認ができます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-medal text-slate-700 mt-0.5 shrink-0"></i>
+                <div><strong>自分の年間勝敗を確認：</strong>大会結果詳細から自動集計された「年度別の〇勝〇敗・勝率」を、名簿の自分の欄だけで確認できます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-key text-amber-600 mt-0.5 shrink-0"></i>
+                <div><strong>自分のパスワード変更：</strong>名簿の「PW」ボタンから、自分のログイン用パスワードを変更できます。</div>
+              </li>
+            </ul>
+          </div>
+
+          <!-- 指導者ができること -->
+          <div class="rounded-xl border border-amber-200 overflow-hidden">
+            <div class="bg-amber-50 px-3.5 py-2 font-black text-amber-900 flex items-center space-x-2 border-b border-amber-200">
+              <i class="fa-solid fa-user-shield text-amber-600"></i>
+              <span>指導者ができること（指導者モードON時）</span>
+            </div>
+            <ul class="p-3.5 space-y-2 leading-relaxed">
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-calendar-plus text-ai mt-0.5 shrink-0"></i>
+                <div><strong>予定の登録・一括追加・編集・削除：</strong>稽古・行事・大会の追加や、曜日を指定した稽古の一括登録ができます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-people-group text-aka mt-0.5 shrink-0"></i>
+                <div><strong>大会のオーダー編成・結果詳細の記録：</strong>団体戦オーダーの編成や、個人戦・団体戦ごとの詳細取組（トーナメント／リーグ、回戦、○＝勝ち・●＝負け、決まり手）を入力できます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-users-gear text-midori mt-0.5 shrink-0"></i>
+                <div><strong>名簿管理・Excel一括取込：</strong>メンバーの追加・編集・削除・並べ替え、生年月日からの学年自動計算、Excel/スプレッドシートからの一括取込ができます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-clipboard-list text-slate-700 mt-0.5 shrink-0"></i>
+                <div><strong>全員分の代理入力・年間勝敗の確認：</strong>全員の出欠・大会希望・体格記録の編集ができ、名簿上で全員の年間勝敗も確認できます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-file-pdf text-rose-600 mt-0.5 shrink-0"></i>
+                <div><strong>総会資料PDF出力（和暦対応）：</strong>年度内の「出欠集計」「大会成績（簡易版／詳細版）」を分けてA4レイアウトでPDF出力できます。</div>
+              </li>
+              <li class="flex items-start space-x-2">
+                <i class="fa-solid fa-bell text-amber-600 mt-0.5 shrink-0"></i>
+                <div><strong>更新履歴の確認：</strong>誰が・いつ・何を変更したかをヘッダーのベルアイコンから新着バッジ付きで確認できます。</div>
+              </li>
+            </ul>
+          </div>
+
+          <div class="flex justify-end pt-1">
+            <button type="button" onclick="closeModal('appTipsModal')"
+              class="px-5 py-2 rounded-xl bg-ai text-white text-xs font-bold cursor-pointer">
+              閉じる
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- ==================== トースト通知 ==================== -->
   <div id="toastNotification"
     class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900/90 text-white text-xs font-bold shadow-lg opacity-0 pointer-events-none transition-opacity duration-200 flex items-center space-x-2">
@@ -2455,17 +2624,23 @@
       const def = document.getElementById('headerClubLogoDefault');
       const prevImg = document.getElementById('logoModalPreviewImg');
       const prevDef = document.getElementById('logoModalPreviewDefault');
+      const loginImg = document.getElementById('loginClubLogoImg');
+      const loginDef = document.getElementById('loginClubLogoDefault');
 
       if (appData.clubLogo) {
         if (img) { img.src = appData.clubLogo; img.classList.remove('hidden'); }
         if (def) def.classList.add('hidden');
         if (prevImg) { prevImg.src = appData.clubLogo; prevImg.classList.remove('hidden'); }
         if (prevDef) prevDef.classList.add('hidden');
+        if (loginImg) { loginImg.src = appData.clubLogo; loginImg.classList.remove('hidden'); }
+        if (loginDef) loginDef.classList.add('hidden');
       } else {
         if (img) { img.src = ''; img.classList.add('hidden'); }
         if (def) def.classList.remove('hidden');
         if (prevImg) { prevImg.src = ''; prevImg.classList.add('hidden'); }
         if (prevDef) prevDef.classList.remove('hidden');
+        if (loginImg) { loginImg.src = ''; loginImg.classList.add('hidden'); }
+        if (loginDef) loginDef.classList.remove('hidden');
       }
       updateLogoEditPermissionUI();
       setupPwaManifestAndIcons();
@@ -2550,6 +2725,84 @@
       }).join('');
 
       select.innerHTML = unselectedOption + memberOptions;
+
+      // ログイン画面の名前プルダウンも同期更新
+      const loginSelect = document.getElementById('loginMemberSelect');
+      if (loginSelect) {
+        const prevVal = loginSelect.value;
+        loginSelect.innerHTML = `<option value="">-- 名前を選んでください --</option>` + getSortedMembersWithIndices().map(({ member: m }) => {
+          const displayGrade = getDisplayGrade(m);
+          const rolePart = displayGrade ? ` (${displayGrade})` : ` (${m.category})`;
+          return `<option value="${m.id}" ${m.id === prevVal ? 'selected' : ''}>${escapeHtml(m.name + rolePart)}</option>`;
+        }).join('');
+      }
+    }
+
+    function openLoginScreen() {
+      const overlay = document.getElementById('loginScreenOverlay');
+      const pwInput = document.getElementById('loginPasswordInput');
+      const errEl = document.getElementById('loginScreenErrorMsg');
+      if (pwInput) {
+        pwInput.value = '';
+        pwInput.type = 'password';
+      }
+      if (errEl) errEl.classList.add('hidden');
+      if (overlay) overlay.classList.remove('hidden');
+    }
+
+    function closeLoginScreen() {
+      const overlay = document.getElementById('loginScreenOverlay');
+      if (overlay) overlay.classList.add('hidden');
+    }
+
+    function handleLoginScreenSubmit(e) {
+      e.preventDefault();
+      const selectEl = document.getElementById('loginMemberSelect');
+      const pwEl = document.getElementById('loginPasswordInput');
+      const errEl = document.getElementById('loginScreenErrorMsg');
+      const targetId = selectEl ? selectEl.value : '';
+      const entered = pwEl ? pwEl.value : '';
+
+      const member = appData.members.find((m) => m.id === targetId);
+      if (!member) {
+        if (errEl) {
+          errEl.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i>名前を選択してください';
+          errEl.classList.remove('hidden');
+        }
+        return;
+      }
+
+      const expectedCoachPw = appData.coachPassword || DEFAULT_COACH_PASSWORD;
+      const isValid = entered === expectedCoachPw || (member.password && entered === member.password);
+
+      if (isValid) {
+        currentUserId = targetId;
+        isCoachMode = isCoachMember(member);
+        if (errEl) errEl.classList.add('hidden');
+        closeLoginScreen();
+        renderAll();
+        showToast(isCoachMode
+          ? `指導者「${member.name}」でログインしました（指導者モードON）`
+          : `「${member.name}」でログインしました`);
+      } else {
+        if (errEl) {
+          errEl.innerHTML = '<i class="fa-solid fa-circle-exclamation mr-1"></i>パスワードが正しくありません';
+          errEl.classList.remove('hidden');
+        }
+        if (pwEl) {
+          pwEl.focus();
+          pwEl.select();
+        }
+      }
+    }
+
+    function enterAsGuestFromLogin() {
+      currentUserId = '';
+      isCoachMode = false;
+      currentTab = 'schedule';
+      closeLoginScreen();
+      switchTab('schedule');
+      showToast('ゲスト（日程のみ閲覧）で開きました');
     }
 
     function handleCurrentUserChange(memberId) {
@@ -2563,7 +2816,8 @@
           currentTab = 'schedule';
         }
         switchTab('schedule');
-        showToast('操作者を「未選択」にしました（日程のみ閲覧できます）');
+        openLoginScreen();
+        showToast('ログアウトしました');
         return;
       }
 
@@ -3115,7 +3369,7 @@
                     class="px-2.5 py-1 rounded-lg bg-ai text-white text-[11px] font-bold cursor-pointer">
                     編集
                   </button>
-                  <button type="button" onclick="deleteSchedule('${it.kind}', '${it.id}'); openDayDetailModal('${dateStr}');"
+                  <button type="button" onclick="deleteSchedule('${it.kind}', '${it.id}').then(() => openDayDetailModal('${dateStr}'));"
                     class="px-2.5 py-1 rounded-lg bg-aka-light text-aka text-[11px] font-bold cursor-pointer">
                     削除
                   </button>
@@ -3202,6 +3456,12 @@
 
     async function deleteSchedule(type, id) {
       if (!isCoachMode) return;
+      const targetList = type === 'event' ? appData.events : appData.practices;
+      const target = targetList.find((item) => item.id === id);
+      const kindLabel = type === 'event' ? '行事' : '稽古';
+      const nameLabel = target ? `「${target.title}」(${formatSlashMonthDayWeek(target.date)})` : `この${kindLabel}`;
+      if (!confirm(`${nameLabel}を削除します。本当によろしいですか？\n（出欠データもあわせて削除されます）`)) return;
+
       if (type === 'event') {
         appData.events = appData.events.filter((e) => e.id !== id);
       } else {
@@ -3684,8 +3944,8 @@
 
     // ==================== 6. 大会管理・出場希望一覧・オーダー・結果 ====================
     const TOURNAMENT_ENTRY_ORDER = ['wish', 'maybe', 'decline', 'unanswered'];
-    const BOUT_STAGE_OPTIONS = ['予選リーグ', '予選トーナメント', '決勝リーグ', '決勝トーナメント', 'トーナメント', 'リーグ', '順位決定戦'];
-    const BOUT_FORMAT_OPTIONS = ['トーナメント', 'リーグ'];
+    const BOUT_STAGE_OPTIONS = ['予選リーグ', '予選トーナメント', '決勝リーグ', '決勝トーナメント', 'トーナメント', 'リーグ'];
+    const BOUT_ROUND_OPTIONS = ['', '1回戦', '2回戦', '3回戦', '4回戦', '5回戦', '6回戦', '7回戦', '準々決勝', '準決勝', '3位決定戦', '順位決定戦', '決勝'];
 
     function getTeamPositionLabels(teamSize) {
       return Number(teamSize) === 5
@@ -3708,17 +3968,36 @@
 
     function getBoutWinLossBadge(result) {
       if (result === 'win') {
-        return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-midori text-white text-[11px] font-black shrink-0" title="勝ち">○</span>`;
+        return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-white text-slate-900 border border-slate-800 text-[11px] font-black shrink-0" title="勝ち">○</span>`;
       }
       if (result === 'loss') {
-        return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-aka text-white text-[11px] font-black shrink-0" title="負け">●</span>`;
+        return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-900 text-white border border-slate-900 text-[11px] font-black shrink-0" title="負け">●</span>`;
       }
-      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-200 text-slate-600 text-[10px] font-black shrink-0">-</span>`;
+      return `<span class="inline-flex items-center justify-center w-5 h-5 rounded-full bg-slate-100 text-slate-500 border border-slate-300 text-[10px] font-black shrink-0">-</span>`;
+    }
+
+    function getMemberAnnualRecordMap() {
+      const statsMap = {};
+      appData.tournaments.forEach((t) => {
+        const fy = getFiscalYearFromDateStr(t.date);
+        const indDetailsMap = t.individualResultDetails || {};
+        Object.keys(indDetailsMap).forEach((mid) => {
+          const bouts = Array.isArray(indDetailsMap[mid]) ? indDetailsMap[mid] : [];
+          if (bouts.length === 0) return;
+          if (!statsMap[mid]) statsMap[mid] = {};
+          if (!statsMap[mid][fy]) statsMap[mid][fy] = { wins: 0, losses: 0 };
+          bouts.forEach((b) => {
+            if (b.result === 'win') statsMap[mid][fy].wins++;
+            else if (b.result === 'loss') statsMap[mid][fy].losses++;
+          });
+        });
+      });
+      return statsMap;
     }
 
     function renderBoutDetailRowEditor(containerId, bout = {}) {
       const stageOpts = BOUT_STAGE_OPTIONS.map((s) => `<option value="${escapeHtml(s)}" ${(bout.stage || '予選リーグ') === s ? 'selected' : ''}>${escapeHtml(s)}</option>`).join('');
-      const formatOpts = BOUT_FORMAT_OPTIONS.map((f) => `<option value="${escapeHtml(f)}" ${(bout.format || 'リーグ') === f ? 'selected' : ''}>${escapeHtml(f)}</option>`).join('');
+      const roundOpts = BOUT_ROUND_OPTIONS.map((r) => `<option value="${escapeHtml(r)}" ${(bout.round || '') === r ? 'selected' : ''}>${r ? escapeHtml(r) : '-- 回戦 --'}</option>`).join('');
       const resVal = bout.result || 'win';
       const row = document.createElement('div');
       row.className = 'bout-detail-row flex flex-wrap items-center gap-1.5 p-1.5 rounded-lg bg-suna/60 border border-suna-dark';
@@ -3726,12 +4005,12 @@
         <select class="bout-stage px-1.5 py-1 rounded border border-suna-dark bg-white text-[10px] font-bold">
           ${stageOpts}
         </select>
-        <select class="bout-format px-1.5 py-1 rounded border border-suna-dark bg-white text-[10px] font-bold">
-          ${formatOpts}
+        <select class="bout-round px-1.5 py-1 rounded border border-suna-dark bg-white text-[10px] font-bold">
+          ${roundOpts}
         </select>
         <input type="text" class="bout-opponent flex-1 min-w-[90px] px-2 py-1 rounded border border-suna-dark bg-white text-[11px]"
           placeholder="対戦相手 / チーム名" value="${escapeHtml(bout.opponent || '')}">
-        <select class="bout-result px-1.5 py-1 rounded border border-suna-dark bg-white text-[11px] font-black ${resVal === 'win' ? 'text-midori' : 'text-aka'}">
+        <select class="bout-result px-1.5 py-1 rounded border border-suna-dark bg-white text-[11px] font-black text-slate-900">
           <option value="win" ${resVal === 'win' ? 'selected' : ''}>○ 勝ち</option>
           <option value="loss" ${resVal === 'loss' ? 'selected' : ''}>● 負け</option>
         </select>
@@ -3747,11 +4026,11 @@
     }
 
     function addTournamentTeamBoutRow(bout = null) {
-      renderBoutDetailRowEditor('tournamentTeamDetailsInputs', bout || { stage: '予選リーグ', format: 'リーグ', result: 'win' });
+      renderBoutDetailRowEditor('tournamentTeamDetailsInputs', bout || { stage: '予選リーグ', round: '', result: 'win' });
     }
 
     function addTournamentIndBoutRow(memberId, bout = null) {
-      renderBoutDetailRowEditor(`indBoutContainer-${memberId}`, bout || { stage: 'トーナメント', format: 'トーナメント', result: 'win' });
+      renderBoutDetailRowEditor(`indBoutContainer-${memberId}`, bout || { stage: 'トーナメント', round: '1回戦', result: 'win' });
     }
 
     function collectBoutRowsFromContainer(containerId) {
@@ -3760,11 +4039,11 @@
       const rows = Array.from(container.querySelectorAll('.bout-detail-row'));
       return rows.map((row) => ({
         stage: row.querySelector('.bout-stage')?.value || '',
-        format: row.querySelector('.bout-format')?.value || '',
+        round: row.querySelector('.bout-round')?.value || '',
         opponent: row.querySelector('.bout-opponent')?.value.trim() || '',
         result: row.querySelector('.bout-result')?.value || 'win',
         note: row.querySelector('.bout-note')?.value.trim() || ''
-      })).filter((b) => b.opponent || b.note || b.stage);
+      })).filter((b) => b.opponent || b.note || b.stage || b.round);
     }
 
     function renderBoutDetailListHtml(details = []) {
@@ -3775,7 +4054,7 @@
             <div class="flex flex-wrap items-center gap-1.5 text-[11px] px-2 py-1 rounded bg-white/90 border border-slate-200">
               ${getBoutWinLossBadge(b.result)}
               <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 text-[9px] font-black">${escapeHtml(b.stage || b.format || '')}</span>
-              ${b.format && b.stage && !b.stage.includes(b.format) ? `<span class="text-[9px] text-slate-500 font-bold">(${escapeHtml(b.format)})</span>` : ''}
+              ${b.round ? `<span class="px-1.5 py-0.5 rounded bg-ai-pale text-ai text-[9px] font-black">${escapeHtml(b.round)}</span>` : ''}
               <span class="font-bold text-slate-800">${escapeHtml(b.opponent ? `vs ${b.opponent}` : '')}</span>
               ${b.note ? `<span class="text-slate-500 ml-auto text-[10px]">${escapeHtml(b.note)}</span>` : ''}
             </div>
@@ -4162,7 +4441,7 @@
       }
 
       toggleTournamentTeamSection(currentLineup);
-      renderTournamentIndividualResultInputs(currentIndResults, currentIndDetails);
+      renderTournamentIndividualResultInputs(currentIndResults, currentIndDetails, tournamentId ? appData.tournaments.find((item) => item.id === tournamentId)?.entries || {} : {});
       openModal('tournamentModal');
     }
 
@@ -4210,8 +4489,8 @@
 
         return `
           <div class="flex items-center space-x-2">
-            <span class="w-12 text-xs font-black text-ai shrink-0">${pos}</span>
-            <select class="tournament-lineup-select flex-1 px-2.5 py-2 rounded-xl border border-suna-dark bg-white text-xs font-bold focus:outline-none focus:border-ai">
+            <span class="w-14 px-2 py-1.5 rounded-lg bg-ai text-white text-xs font-black text-center shrink-0">${pos}</span>
+            <select class="tournament-lineup-select flex-1 px-2.5 py-1.5 rounded-lg border border-suna-dark bg-white text-xs font-bold focus:outline-none focus:border-ai">
               <option value="">-- 未選択 --</option>
               ${optionsHtml}
             </select>
@@ -4220,11 +4499,24 @@
       }).join('');
     }
 
-    function renderTournamentIndividualResultInputs(indResults = {}, indDetailsMap = {}) {
+    function renderTournamentIndividualResultInputs(indResults = {}, indDetailsMap = {}, entries = {}) {
       const container = document.getElementById('tournamentIndividualResultsInputs');
       if (!container) return;
 
-      const sortedMembers = getSortedMembersWithIndices().map((x) => x.member);
+      const sortedMembers = getSortedMembersWithIndices()
+        .map((x) => x.member)
+        .filter((m) => {
+          if (isCoachMember(m)) return false;
+          const isWish = entries[m.id] === 'wish';
+          const hasExistingResult = String(indResults[m.id] || '').trim() !== '' || (Array.isArray(indDetailsMap[m.id]) && indDetailsMap[m.id].length > 0);
+          return isWish || hasExistingResult;
+        });
+
+      if (sortedMembers.length === 0) {
+        container.innerHTML = `<div class="p-3 text-center text-xs text-slate-400 bg-suna/30 rounded-xl">出場希望（希）の選手（指導者を除く）がいません。</div>`;
+        return;
+      }
+
       container.innerHTML = sortedMembers.map((m) => `
         <div class="p-2 rounded-xl bg-suna/40 border border-suna-dark space-y-1.5">
           <div class="flex flex-wrap items-center gap-2">
@@ -4311,7 +4603,11 @@
 
     async function deleteTournament(id) {
       if (!isCoachMode) return;
-      appData.tournaments = appData.tournaments.filter((t) => t.id !== id);
+      const t = appData.tournaments.find((item) => item.id === id);
+      const nameLabel = t ? `大会「${t.name}」` : 'この大会';
+      if (!confirm(`${nameLabel}を削除します。本当によろしいですか？\n（出場希望や試合結果もあわせて削除されます）`)) return;
+
+      appData.tournaments = appData.tournaments.filter((item) => item.id !== id);
       await saveData();
       renderAll();
       showToast('大会を削除しました');
@@ -4723,7 +5019,11 @@
         showToast('名簿の削除は指導者のみ可能です');
         return;
       }
-      appData.members = appData.members.filter((m) => m.id !== id);
+      const m = appData.members.find((item) => item.id === id);
+      const nameLabel = m ? `「${m.name}」さん` : 'このメンバー';
+      if (!confirm(`名簿から${nameLabel}を削除します。本当によろしいですか？`)) return;
+
+      appData.members = appData.members.filter((item) => item.id !== id);
       await saveData();
       renderAll();
       showToast('メンバーを削除しました');
@@ -4740,12 +5040,14 @@
       }
 
       const sortedRows = getSortedMembersWithIndices();
+      const recordStatsByMember = getMemberAnnualRecordMap();
 
       container.innerHTML = sortedRows.map(({ member: m, index: rawIdx }) => {
         ensureMemberBodyHistory(m);
         const catStyle = getCategoryStyle(m.category);
         const isSelf = currentUserId === m.id;
         const canEditBody = canEditMemberRecord(m.id);
+        const canViewRecord = isCoachMode || isSelf;
         const canChangePw = canChangeMemberPassword(m.id);
         const displayGrade = getDisplayGrade(m);
         const latestRec = m.bodyHistory.length > 0 ? m.bodyHistory[m.bodyHistory.length - 1] : null;
@@ -4754,6 +5056,18 @@
         const dateBadge = latestRec && latestRec.date ? formatSlashMonthDayWeek(latestRec.date) : '';
         const isFirst = rawIdx === 0;
         const isLast = rawIdx === appData.members.length - 1;
+
+        let annualRecordBadgesHtml = '';
+        if (canViewRecord) {
+          const memberYearsMap = recordStatsByMember[m.id] || {};
+          const sortedYears = Object.keys(memberYearsMap).map(Number).sort((a, b) => b - a);
+          annualRecordBadgesHtml = sortedYears.map((fy) => {
+            const st = memberYearsMap[fy];
+            const total = st.wins + st.losses;
+            const rate = total > 0 ? Math.round((st.wins / total) * 100) : 0;
+            return `<span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-800 border border-slate-300 text-[10px] font-black shrink-0" title="${toWarekiYear(fy)}度の個人戦詳細集計">${toWarekiYear(fy)}度：${st.wins}勝${st.losses}敗（${rate}%）</span>`;
+          }).join('');
+        }
 
         return `
           <div class="px-3 py-2.5 rounded-xl border ${catStyle.cardBg} ${isSelf ? 'ring-2 ring-ai' : ''} flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -4782,6 +5096,7 @@
                 ${displayGrade ? `<span class="text-xs font-bold text-slate-600 shrink-0">${escapeHtml(displayGrade)}</span>` : ''}
                 ${(m.category === '小学生' || m.category === '中学生') && m.school ? `<span class="px-1.5 py-0.5 rounded bg-suna text-slate-700 border border-suna-dark text-[10px] font-bold shrink-0"><i class="fa-solid fa-school mr-0.5 text-ai"></i>${escapeHtml(m.school)}</span>` : ''}
                 ${m.birthDate ? `<span class="text-[10px] font-bold text-slate-500 shrink-0"><i class="fa-solid fa-cake-candles mr-0.5 text-amber-500"></i>${escapeHtml(formatBirthDateShort(m.birthDate))}</span>` : ''}
+                ${annualRecordBadgesHtml}
                 ${isSelf ? '<span class="px-1.5 py-0.5 rounded bg-ai text-white text-[9px] font-black shrink-0">本人</span>' : ''}
               </div>
             </div>
@@ -5146,6 +5461,10 @@
       const m = appData.members.find((item) => item.id === memberId);
       if (!m) return;
       ensureMemberBodyHistory(m);
+      const rec = m.bodyHistory.find((r) => r.id === recordId);
+      const dateLabel = rec ? `${formatFullDateJP(rec.date)} の` : 'この';
+      if (!confirm(`${m.name} の ${dateLabel} 計測記録を削除します。本当によろしいですか？`)) return;
+
       m.bodyHistory = m.bodyHistory.filter((r) => r.id !== recordId);
       if (m.bodyHistory.length === 0) {
         m.height = '';
@@ -5962,6 +6281,10 @@
     Object.assign(window, {
       openModal,
       closeModal,
+      openLoginScreen,
+      closeLoginScreen,
+      handleLoginScreenSubmit,
+      enterAsGuestFromLogin,
       openLogoModal,
       handleClubLogoChange,
       resetClubLogo,
