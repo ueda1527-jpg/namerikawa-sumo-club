@@ -2773,7 +2773,9 @@
       }
 
       const expectedCoachPw = appData.coachPassword || DEFAULT_COACH_PASSWORD;
-      const isValid = entered === expectedCoachPw || (member.password && entered === member.password);
+      const isValid = isCoachMember(member)
+        ? (entered === expectedCoachPw || (member.password && entered === member.password))
+        : (entered === DEFAULT_COACH_PASSWORD || entered === expectedCoachPw || (member.password && entered === member.password));
 
       if (isValid) {
         currentUserId = targetId;
@@ -2869,7 +2871,9 @@
       }
 
       const expectedCoachPw = appData.coachPassword || DEFAULT_COACH_PASSWORD;
-      const isValid = entered === expectedCoachPw || (member.password && entered === member.password);
+      const isValid = isCoachMember(member)
+        ? (entered === expectedCoachPw || (member.password && entered === member.password))
+        : (entered === DEFAULT_COACH_PASSWORD || entered === expectedCoachPw || (member.password && entered === member.password));
 
       if (isValid) {
         currentUserId = targetId;
