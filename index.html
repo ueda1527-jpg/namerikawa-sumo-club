@@ -552,11 +552,24 @@
     let appData = loadData();
 
     function loadData() {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (raw) return JSON.parse(raw);
-      } catch (e) {
-        console.warn(e);
+      const candidateKeys = [
+        STORAGE_KEY,
+        'namerikawa_sumo_club_v1',
+        'namerikawa_sumo_club_data',
+        'sumo_club_data'
+      ];
+      for (const key of candidateKeys) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object' && Array.isArray(parsed.members)) {
+              return parsed;
+            }
+          }
+        } catch (e) {
+          console.warn(e);
+        }
       }
       return createDefaultData();
     }
