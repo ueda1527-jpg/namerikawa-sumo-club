@@ -550,6 +550,7 @@
     }
 
     let appData = loadData();
+    window.appData = appData;
 
     function loadData() {
       const candidateKeys = [
@@ -1399,8 +1400,8 @@
             if (snap.exists()) {
               const remoteData = snap.data();
               if (remoteData && typeof remoteData === 'object') {
-                // 取得したクラウドデータを反映
-                window.appData = {
+                // 取得したクラウドデータを反映（appData と window.appData の両方を更新）
+                const merged = {
                   ...window.appData,
                   ...remoteData,
                   members: Array.isArray(remoteData.members) ? remoteData.members : window.appData.members,
@@ -1409,8 +1410,10 @@
                   attendance: remoteData.attendance || window.appData.attendance || {},
                   activityLogs: Array.isArray(remoteData.activityLogs) ? remoteData.activityLogs : (window.appData.activityLogs || [])
                 };
+                window.appData = merged;
+                appData = merged;
                 try {
-                  localStorage.setItem('namerikawa_sumo_club_v2', JSON.stringify(window.appData));
+                  localStorage.setItem('namerikawa_sumo_club_v2', JSON.stringify(merged));
                 } catch (e) {}
                 if (typeof window.renderAll === 'function') window.renderAll();
               }
