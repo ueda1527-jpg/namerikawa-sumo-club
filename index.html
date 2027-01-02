@@ -1321,5 +1321,113 @@
       renderAll();
     });
   </script>
+
+  <!-- Firebase リアルタイム共有・自動同期スクリプト -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    const MANUAL_FIREBASE_CONFIG = {
+      apiKey: "AIzaSyBnSMK5bIvmrMg3N_HKMNQKBuWIRvS23k0",
+      authDomain: "namerikawa-sumo-club.firebaseapp.com",
+      projectId: "namerikawa-sumo-club",
+      storageBucket: "namerikawa-sumo-club.firebasestorage.app",
+      messagingSenderId: "954889293719",
+      appId: "1:954889293719:web:aeb4c48a53d45977ed3ed2"
+    };
+
+    const APP_ID = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+    const DOC_PATH = ['artifacts', APP_ID, 'public', 'data', 'clubState', 'main'];
+
+    let db = null;
+    let currentUser = null;
+    let isCloudReady = false;
+    const originalSaveData = window.saveData;
+
+    function updateSyncBadge(text, isConnected = true) {
+      const badge = document.getElementById('loginSyncBadge');
+      if (badge) {
+        badge.textContent = text;
+        const dot = badge.previousElementSibling;
+        if (dot) {
+          dot.className = isConnected
+            ? 'w-2 h-2 rounded-full bg-emerald-400'
+            : 'w-2 h-2 rounded-full bg-amber-400';
+        }
+      }
+    }
+
+    async function syncToCloud() {
+      if (!isCloudReady || !db || !currentUser) return;
+      try {
+        const ref = doc(db, ...DOC_PATH);
+        await setDoc(ref, {
+          ...window.appData,
+          updatedAt: new Date().toISOString()
+        }, { merge: true });
+      } catch (err) {
+        console.error('Firebase save error:', err);
+      }
+    }
+
+    // 既存の saveData をラップしてクラウドにも自動保存
+    window.saveData = function (logMessage = '') {
+      if (typeof originalSaveData === 'function') {
+        originalSaveData(logMessage);
+      }
+      syncToCloud();
+    };
+
+    async function initCloudSync() {
+      try {
+        updateSyncBadge('クラウド接続中...', false);
+        const app = initializeApp(MANUAL_FIREBASE_CONFIG);
+        const auth = getAuth(app);
+        db = getFirestore(app);
+
+        const cred = await signInAnonymously(auth);
+        currentUser = cred.user;
+        if (!currentUser) return;
+
+        const ref = doc(db, ...DOC_PATH);
+        onSnapshot(
+          ref,
+          (snap) => {
+            isCloudReady = true;
+            updateSyncBadge('クラウド共有中（同期済）', true);
+            if (snap.exists()) {
+              const remoteData = snap.data();
+              if (remoteData && typeof remoteData === 'object') {
+                // 取得したクラウドデータを反映
+                window.appData = {
+                  ...window.appData,
+                  ...remoteData,
+                  members: Array.isArray(remoteData.members) ? remoteData.members : window.appData.members,
+                  schedules: Array.isArray(remoteData.schedules) ? remoteData.schedules : window.appData.schedules,
+                  tournaments: Array.isArray(remoteData.tournaments) ? remoteData.tournaments : window.appData.tournaments,
+                  attendance: remoteData.attendance || window.appData.attendance || {},
+                  activityLogs: Array.isArray(remoteData.activityLogs) ? remoteData.activityLogs : (window.appData.activityLogs || [])
+                };
+                try {
+                  localStorage.setItem('namerikawa_sumo_club_v2', JSON.stringify(window.appData));
+                } catch (e) {}
+                if (typeof window.renderAll === 'function') window.renderAll();
+              }
+            }
+          },
+          (error) => {
+            console.error('Firebase snapshot error:', error);
+            updateSyncBadge('ローカル保存（オフライン）', false);
+          }
+        );
+      } catch (err) {
+        console.error('Firebase init error:', err);
+        updateSyncBadge('ローカル保存（接続エラー）', false);
+      }
+    }
+
+    initCloudSync();
+  </script>
 </body>
 </html>
